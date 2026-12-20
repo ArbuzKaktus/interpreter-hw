@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -85,7 +84,7 @@ class CompileVisitor final : public NodeVisitor {
   AstTarget target_;
   bool check_int32_;
   ir::Program program_;
-  std::optional<Frame> frame_;
+  Frame* frame_ = nullptr;
   // Pattern context: the path to the subvalue under test plus the failure
   // jumps and bindings of the branch being compiled.
   Path path_;

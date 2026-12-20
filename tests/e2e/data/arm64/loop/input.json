@@ -1,0 +1,6 @@
+[
+  {"CONST": 0}, {"ST": "x"}, {"JMP": "test"},
+  {"LABEL": "body"}, {"LD": "x"}, "WRITE",
+  {"LD": "x"}, {"CONST": 1}, {"BINOP": "+"}, {"ST": "x"},
+  {"LABEL": "test"}, {"LD": "x"}, {"CONST": 10}, {"BINOP": "<"}, {"JNZ": "body"}
+]

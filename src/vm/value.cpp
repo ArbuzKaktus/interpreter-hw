@@ -107,6 +107,16 @@ void Heap::Write(const Value& value, std::ostream& output,
     output << *number;
     return;
   }
+  if (const auto* function = std::get_if<Function>(&value)) {
+    output << "fun (";
+    const auto& parameters = (*function)->parameters;
+    for (std::size_t i = 0; i < parameters.size(); ++i) {
+      if (i) output << ", ";
+      output << parameters[i];
+    }
+    output << ')';
+    return;
+  }
   const auto index = GetReference(value).index;
   const auto& object = objects_.at(index);
   if (const auto* bytes = std::get_if<std::string>(&object)) {
@@ -167,7 +177,10 @@ void Heap::WriteList(const Sexp& root, std::ostream& output,
 bool Heap::Matches(const Value& value, const ir::PatternTest& pattern) const {
   using Kind = ir::PatternKind;
   const auto* reference = std::get_if<Reference>(&value);
-  if (!reference) return pattern.kind == Kind::kInt;
+  if (!reference) {
+    return pattern.kind == Kind::kInt &&
+           std::holds_alternative<std::int64_t>(value);
+  }
   const auto& object = objects_.at(reference->index);
   switch (pattern.kind) {
     case Kind::kInt:
@@ -195,6 +208,7 @@ std::optional<int> Heap::Compare(const Value& left, const Value& right) const {
 std::optional<int> Heap::Compare(const Value& left, const Value& right,
                                  Pairs& visited) const {
   if (left.index() != right.index()) return std::nullopt;
+  if (std::holds_alternative<Function>(left)) return std::nullopt;
   if (const auto* number = std::get_if<std::int64_t>(&left)) {
     const auto other = std::get<std::int64_t>(right);
     return *number < other ? -1 : *number > other ? 1 : 0;

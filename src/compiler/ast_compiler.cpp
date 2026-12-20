@@ -37,7 +37,7 @@ class Compiler {
       : target_(target), check_int32_(check_int32) {}
 
   ir::Program Compile(const json& ast) {
-    CompileStatement(ast);
+    CompileStatement(ast, true);
     return std::move(program_);
   }
 
@@ -74,6 +74,9 @@ class Compiler {
     } else if (expression.contains("var")) {
       RequireFields(expression, 1, "variable");
       Emit(ir::Load{RequireString(expression.at("var"), "var")});
+    } else if (expression.contains("call")) {
+      RequireFields(expression, 1, "call expression");
+      CompileCall(expression.at("call"));
     } else if (expression.contains("array")) {
       RequireFields(expression, 1, "array");
       const auto& elements = expression.at("array");
@@ -130,7 +133,7 @@ class Compiler {
     }
   }
 
-  void CompileStatement(const json& statement) {
+  void CompileStatement(const json& statement, bool top_level = false) {
     if (statement.is_string() && statement == "skip") return;
     RequireFields(statement, 1, "statement");
     const auto node = statement.begin();
@@ -140,6 +143,16 @@ class Compiler {
       RequireFields(body, 2, "seq");
       CompileStatement(body.at("left"));
       CompileStatement(body.at("right"));
+    } else if (tag == "scope") {
+      CompileScope(body, top_level);
+    } else if (tag == "call") {
+      CompileCall(body);
+      Emit(ir::Drop{});
+    } else if (tag == "return") {
+      if (body == "") return;
+      RequireFields(body, 1, "return");
+      CompileExpression(body.at("expr"));
+      Emit(ir::SetResult{});
     } else if (tag == "read") {
       Emit(ir::Read{RequireString(body, "read")});
     } else if (tag == "write") {
@@ -162,6 +175,57 @@ class Compiler {
     } else {
       throw std::runtime_error("unknown statement type");
     }
+  }
+
+  void CompileCall(const json& call) {
+    RequireFields(call, 2, "call");
+    const auto name = RequireString(call.at("fun"), "fun");
+    const auto& args = call.at("args");
+    if (!args.is_array()) throw std::runtime_error("expected call arguments");
+    for (const auto& arg : args) CompileExpression(arg);
+    Emit(ir::Call{name, args.size()});
+  }
+
+  void CompileFunction(const std::string& name, const json& function) {
+    RequireFields(function, 2, "function");
+    const auto& args = function.at("args");
+    if (!args.is_array()) throw std::runtime_error("expected parameters");
+    std::vector<std::string> parameters;
+    for (const auto& arg : args) {
+      parameters.push_back(RequireString(arg, "parameter"));
+    }
+
+    const auto skip = Emit(ir::Jump{0});
+    const auto entry = program_.size();
+    CompileStatement(function.at("body"));
+    Emit(ir::Return{});
+    Patch<ir::Jump>(skip);
+    Emit(ir::Function{name, std::move(parameters), entry});
+  }
+
+  void CompileScope(const json& scope, bool top_level) {
+    RequireFields(scope, 2, "scope");
+    const auto& decls = scope.at("decls");
+    if (!decls.is_array()) throw std::runtime_error("expected declarations");
+    // Keep top-level SM variables in the global store for assembly output.
+    const bool local =
+        !decls.empty() && !(top_level && target_ == AstTarget::kStackMachine);
+    if (local) Emit(ir::Scope{});
+    for (const auto& decl : decls) {
+      RequireFields(decl, 2, "declaration");
+      const auto name = RequireString(decl.at("name"), "name");
+      const auto& spec = decl.at("spec");
+      if (spec == "var") {
+        Emit(ir::Push{0});
+        Emit(ir::Store{name});
+      } else {
+        RequireFields(spec, 1, "function declaration");
+        CompileFunction(name, spec.at("fun"));
+      }
+    }
+    if (local) Emit(ir::Enter{});
+    CompileStatement(scope.at("body"));
+    if (local) Emit(ir::Leave{});
   }
 
   using Path = std::vector<std::size_t>;

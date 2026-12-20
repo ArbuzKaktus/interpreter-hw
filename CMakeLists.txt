@@ -50,6 +50,7 @@ function(add_interpreter_test name ast input expected)
             -DINTERPRETER=$<TARGET_FILE:interpreter>
             -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${ast}
             -DINPUT=${input}
+            -DMODE=${ARGN}
             -DEXPECTED=${expected}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_case.cmake)
 endfunction()
@@ -81,6 +82,13 @@ add_interpreter_test(
     ast_integer_range.json
     ""
     "2147483648\\n"
+)
+add_interpreter_test(
+    ast_integer_range_int32
+    ast_integer_range.json
+    ""
+    "-2147483648\\n"
+    --int32
 )
 add_interpreter_test(
     sm_playground_operators_negative
@@ -168,6 +176,7 @@ function(add_interpreter_failure_test name ast input expected_error)
             -DINTERPRETER=$<TARGET_FILE:interpreter>
             -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${ast}
             -DINPUT=${input}
+            -DMODE=${ARGN}
             -DEXPECTED_ERROR=${expected_error}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/failure_case.cmake)
 endfunction()
@@ -219,6 +228,20 @@ add_interpreter_failure_test(
     sm/playground_pattern_failure.json
     ""
     "match failure on 1"
+)
+add_interpreter_failure_test(
+    ast_int32_invalid_constant
+    ast_int32_invalid_constant.json
+    ""
+    "const must be a signed 32-bit integer"
+    --int32
+)
+add_interpreter_failure_test(
+    ast_int32_unused_input_out_of_range
+    ast_integer_range.json
+    -2147483649
+    "input value is outside the signed 32-bit range"
+    --int32
 )
 add_interpreter_failure_test(
     sm_invalid_constant

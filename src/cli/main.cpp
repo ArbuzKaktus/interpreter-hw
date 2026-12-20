@@ -96,13 +96,14 @@ int main(int argc, char* argv[]) {
   try {
     std::string program_path;
     bool sm = false;
+    bool ast_int32 = false;
     bool dump_ir = false;
     bool emit_sm = false;
     std::string input_text;
     for (int index = 1; index < argc; ++index) {
       const std::string argument = argv[index];
       if (argument == "--help") {
-        std::cout << "Usage: interpreter [program.json] [--sm] "
+        std::cout << "Usage: interpreter [program.json] [--sm] [--int32] "
                      "[--input 1,2,3] [--dump-ir | --emit-sm]\n";
         return ExitCodes::SUCCESS;
       }
@@ -112,6 +113,8 @@ int main(int argc, char* argv[]) {
         emit_sm = true;
       } else if (argument == "--sm") {
         sm = true;
+      } else if (argument == "--int32") {
+        ast_int32 = true;
       } else if (argument == "--input") {
         if (++index == argc) {
           throw std::runtime_error("--input requires values");
@@ -144,7 +147,8 @@ int main(int argc, char* argv[]) {
                 << '\n';
       return ExitCodes::SUCCESS;
     }
-    const auto input = ParseInput(input_text, is_sm);
+    const bool use_int32 = is_sm || ast_int32;
+    auto input = ParseInput(input_text, use_int32);
     if (is_sm) {
       const auto program = LoadSm(json);
       if (dump_ir) {
@@ -153,11 +157,12 @@ int main(int argc, char* argv[]) {
         RunSm(program, input);
       }
     } else {
-      const auto program = CompileAst(json);
+      const auto program = CompileAst(json, AstTarget::kInterpreter, use_int32);
       if (dump_ir) {
         ir::Dump(program, std::cout);
       } else {
-        Execute(program, input, std::cout);
+        Execute(program, input, std::cout,
+                use_int32 ? IntegerMode::kWrapping32 : IntegerMode::kChecked64);
       }
     }
   } catch (const std::exception& error) {

@@ -33,7 +33,8 @@ ir::BinaryOp ParseOperator(const std::string& symbol, bool compound) {
 
 class Compiler {
  public:
-  explicit Compiler(AstTarget target) : target_(target) {}
+  Compiler(AstTarget target, bool check_int32)
+      : target_(target), check_int32_(check_int32) {}
 
   ir::Program Compile(const json& ast) {
     CompileStatement(ast);
@@ -55,13 +56,21 @@ class Compiler {
     if (expression.contains("const")) {
       RequireFields(expression, 1, "constant");
       const auto& value = expression.at("const");
+      const char* error = check_int32_
+                              ? "const must be a signed 32-bit integer"
+                              : "const must be a signed 64-bit integer";
       if (!value.is_number_integer() ||
           (value.is_number_unsigned() &&
            value.get<std::uint64_t>() >
                std::numeric_limits<std::int64_t>::max())) {
-        throw std::runtime_error("const must be a signed 64-bit integer");
+        throw std::runtime_error(error);
       }
-      Emit(ir::Push{value.get<std::int64_t>()});
+      const auto number = value.get<std::int64_t>();
+      if (check_int32_ && (number < std::numeric_limits<std::int32_t>::min() ||
+                           number > std::numeric_limits<std::int32_t>::max())) {
+        throw std::runtime_error(error);
+      }
+      Emit(ir::Push{number});
     } else if (expression.contains("var")) {
       RequireFields(expression, 1, "variable");
       Emit(ir::Load{RequireString(expression.at("var"), "var")});
@@ -325,11 +334,13 @@ class Compiler {
   }
 
   AstTarget target_;
+  bool check_int32_;
   ir::Program program_;
 };
 
 }  // namespace
 
-ir::Program CompileAst(const nlohmann::json& ast, AstTarget target) {
-  return Compiler(target).Compile(ast);
+ir::Program CompileAst(const nlohmann::json& ast, AstTarget target,
+                       bool check_int32) {
+  return Compiler(target, check_int32).Compile(ast);
 }

@@ -1,0 +1,12 @@
+[
+  {"CONST": 3},
+  {"STRING": "/"},
+  {"BINOP": "+"},
+  {"ST": "s"},
+  {"LD": "s"},
+  {"CONST": 10},
+  {"BINOP": "+"},
+  "WRITE",
+  {"LD": "s"},
+  "WRITE"
+]

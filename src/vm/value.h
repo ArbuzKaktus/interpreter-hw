@@ -31,6 +31,7 @@ std::int64_t Integer(const Value& value);
 class Heap {
  public:
   Reference Allocate(Object object);
+  std::optional<Reference> TryConcat(const Value& left, const Value& right);
   std::int64_t Length(const Value& value) const;
   Value Elem(const Value& value, std::int64_t index) const;
   void Set(const Value& value, std::int64_t index, Value element);

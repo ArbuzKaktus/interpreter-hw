@@ -36,6 +36,20 @@ Reference Heap::Allocate(Object object) {
   return reference;
 }
 
+std::optional<Reference> Heap::TryConcat(const Value& left,
+                                         const Value& right) {
+  const auto as_string = [this](const Value& value) {
+    const auto* ref = std::get_if<Reference>(&value);
+    return ref ? std::get_if<std::string>(&objects_.at(ref->index)) : nullptr;
+  };
+  const auto* a = as_string(left);
+  const auto* b = as_string(right);
+  if (a && b) return Allocate(*a + *b);
+  if (a) return Allocate(*a + std::to_string(Integer(right)));
+  if (b) return Allocate(std::to_string(Integer(left)) + *b);
+  return std::nullopt;
+}
+
 std::int64_t Heap::Length(const Value& value) const {
   const auto& object = objects_.at(GetReference(value).index);
   return std::visit(

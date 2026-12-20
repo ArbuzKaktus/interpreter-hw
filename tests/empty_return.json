@@ -1,0 +1,10 @@
+{"scope": {
+  "decls": [
+    {"name": "x", "spec": "var"},
+    {"name": "noop", "spec": {"fun": {
+      "args": [],
+      "body": {"scope": {"decls": [{"name": "x", "spec": "var"}], "body": {"return": ""}}}
+    }}}
+  ],
+  "body": {"write": {"call": {"fun": "noop", "args": []}}}
+}}

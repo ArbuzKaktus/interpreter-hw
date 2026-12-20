@@ -264,6 +264,18 @@ add_interpreter_failure_test(
     "unknown statement type"
 )
 add_interpreter_failure_test(
+    ast_duplicate_declaration duplicate_declaration.json "" "duplicate declaration: x" --emit-json)
+add_interpreter_failure_test(
+    source_duplicate_variable duplicate_variable.l0 "" "duplicate declaration: x")
+add_interpreter_failure_test(
+    source_duplicate_parameter duplicate_parameter.l0 "" "duplicate parameter: x" --emit-json)
+add_interpreter_failure_test(ast_empty_name empty_name.json "" "empty name")
+add_interpreter_failure_test(ast_empty_parameter empty_parameter.json "" "empty parameter")
+add_interpreter_test(ast_empty_return empty_return.json "" "0\\n")
+add_test(NAME ast_emit_empty_return
+    COMMAND interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/empty_return.json --emit-json)
+set_tests_properties(ast_emit_empty_return PROPERTIES PASS_REGULAR_EXPRESSION [=["return": ""]=])
+add_interpreter_failure_test(
     sm_unknown_label
     sm/unknown_label.json
     ""

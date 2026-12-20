@@ -1,0 +1,8 @@
+[
+  { "CONST": 1 },
+  { "CONST": 2 },
+  { "SEXP": [ "nil", 0 ] },
+  { "SEXP": [ "cons", 2 ] },
+  { "SEXP": [ "cons", 2 ] },
+  "WRITE"
+]

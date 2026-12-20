@@ -1,0 +1,15 @@
+[
+  "READ",
+  { "ST": "x" },
+  { "LD": "x" },
+  { "CONST": 0 },
+  { "BINOP": "==" },
+  { "JZ": "L_else_8" },
+  { "CONST": 1 },
+  "WRITE",
+  { "JMP": "L_end_6" },
+  { "LABEL": "L_else_8" },
+  { "CONST": 2 },
+  "WRITE",
+  { "LABEL": "L_end_6" }
+]

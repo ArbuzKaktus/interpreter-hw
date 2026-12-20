@@ -1,0 +1,17 @@
+[
+  { "CONST": 0 },
+  { "ST": "x" },
+  { "JMP": "L_while_cond_15" },
+  { "LABEL": "L_while_body_14" },
+  { "LD": "x" },
+  "WRITE",
+  { "LD": "x" },
+  { "CONST": 1 },
+  { "BINOP": "+" },
+  { "ST": "x" },
+  { "LABEL": "L_while_cond_15" },
+  { "LD": "x" },
+  { "CONST": 2 },
+  { "BINOP": "<" },
+  { "JNZ": "L_while_body_14" }
+]

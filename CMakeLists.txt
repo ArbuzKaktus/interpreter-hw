@@ -23,9 +23,8 @@ add_library(interpreter_ir src/ir/ir.cpp src/vm/vm.cpp src/vm/value.cpp)
 target_include_directories(interpreter_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(interpreter_ir PRIVATE -Wall -Wextra -Wpedantic)
 
-add_executable(interpreter
+set(INTERPRETER_SOURCES
     src/compiler/arm64.cpp
-    src/cli/main.cpp
     src/cli/input.cpp
     src/compiler/ast_compiler.cpp
     src/compiler/compile_visitor.cpp
@@ -34,11 +33,21 @@ add_executable(interpreter
     src/parser/source.cpp
     src/sm/sm_loader.cpp
     src/sm/sm_writer.cpp)
+list(TRANSFORM INTERPRETER_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+add_executable(interpreter src/cli/main.cpp ${INTERPRETER_SOURCES})
 target_link_libraries(interpreter PRIVATE interpreter_ir)
 target_link_libraries(interpreter PRIVATE nlohmann_json::nlohmann_json)
 target_compile_options(interpreter PRIVATE -Wall -Wextra -Wpedantic)
 
-enable_testing()
+include(CTest)
+if(NOT BUILD_TESTING)
+    return()
+endif()
+option(ENABLE_ARM64_TESTS "Build and run Darwin ARM64 assembly tests" OFF)
+if(ENABLE_ARM64_TESTS AND NOT (APPLE AND CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "arm64" AND NOT CMAKE_CROSSCOMPILING))
+    message(FATAL_ERROR "ENABLE_ARM64_TESTS requires native macOS ARM64")
+endif()
+add_subdirectory(tests)
 
 add_test(
     NAME sm_jumps
@@ -54,13 +63,15 @@ add_test(
         -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_sample.json
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/compiler_roundtrip.cmake)
 
-add_test(
-    NAME sm_to_arm64
-    COMMAND ${CMAKE_COMMAND}
-        -DINTERPRETER=$<TARGET_FILE:interpreter>
-        -DHOST=${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_HOST_SYSTEM_PROCESSOR}
-        -DCXX=${CMAKE_CXX_COMPILER}
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/arm64.cmake)
+if(ENABLE_ARM64_TESTS)
+    add_test(
+        NAME sm_to_arm64
+        COMMAND ${CMAKE_COMMAND}
+            -DINTERPRETER=$<TARGET_FILE:interpreter>
+            -DHOST=${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_HOST_SYSTEM_PROCESSOR}
+            -DCXX=${CMAKE_CXX_COMPILER}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/arm64.cmake)
+endif()
 
 function(add_interpreter_test name ast input expected)
     add_test(

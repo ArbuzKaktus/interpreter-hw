@@ -1,0 +1,16 @@
+[
+  { "CONST": 3 },
+  { "ST": "i" },
+  { "LABEL": "L_while_body_38" },
+  { "LD": "i" },
+  "WRITE",
+  { "LD": "i" },
+  { "CONST": 1 },
+  { "BINOP": "-" },
+  { "ST": "i" },
+  { "LABEL": "L_while_cond_39" },
+  { "LD": "i" },
+  { "CONST": 0 },
+  { "BINOP": ">" },
+  { "JNZ": "L_while_body_38" }
+]

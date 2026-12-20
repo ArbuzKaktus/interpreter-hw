@@ -1,0 +1,14 @@
+[
+  { "CONST": 5 },
+  { "CONST": 6 },
+  { "ARRAY": 2 },
+  { "ST": "a" },
+  { "LD": "a" },
+  { "CONST": 1 },
+  { "CONST": 7 },
+  "SET",
+  { "LD": "a" },
+  { "CONST": 1 },
+  "ELEM",
+  "WRITE"
+]

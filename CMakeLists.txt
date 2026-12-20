@@ -85,7 +85,13 @@ foreach(program IN ITEMS expressions short_circuit)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/expression_roundtrip.cmake)
 endforeach()
 add_interpreter_test(control_flow control_flow.json 3 "111\\n3\\n2\\n1\\n6\\n")
-add_interpreter_test(ast_functions functions.json "" "13\\n0\\n")
+add_interpreter_test(ast_functions functions.json "" "13\\n0\\n" --dynamic-scope)
+add_interpreter_test(ast_functions_strict functions.json "" "0\\n")
+add_interpreter_test(
+    ast_function_scope function_scope.l0 9 "25\\n[10, 20, 30]\\n[5, 8, 9]\\n"
+)
+add_interpreter_test(ast_function_return function_return.l0 "" "0\\n8\\n[7, 0]\\n")
+set_tests_properties(ast_function_return PROPERTIES TIMEOUT 5)
 add_interpreter_test(compound_assignment compound.json "" "7\\n")
 add_interpreter_test(source_program source.l0 5 "15\\n")
 add_test(
@@ -233,6 +239,28 @@ function(add_interpreter_failure_test name ast input expected_error)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/failure_case.cmake)
 endfunction()
 
+add_interpreter_failure_test(
+    ast_hidden_parameter function_hidden.l0 1 "uninitialized variable: p"
+)
+add_interpreter_failure_test(
+    ast_hidden_local function_hidden.l0 2 "uninitialized variable: local"
+)
+add_interpreter_failure_test(
+    ast_hidden_case function_hidden.l0 3 "uninitialized variable: matched"
+)
+add_interpreter_failure_test(
+    ast_unknown_function function_call_error.l0 1 "undefined function: missing"
+)
+add_interpreter_failure_test(
+    ast_not_function function_call_error.l0 2 "not a function: x"
+)
+add_interpreter_failure_test(
+    ast_wrong_arity function_call_error.l0 3 "wrong number of arguments for sideEffect"
+)
+add_interpreter_failure_test(
+    sm_reject_dynamic_scope sm/empty.json "" "--dynamic-scope requires AST execution"
+    --dynamic-scope
+)
 add_interpreter_failure_test(
     undefined_variable
     undefined_variable.json

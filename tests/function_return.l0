@@ -1,0 +1,24 @@
+{
+  var x = 7;
+  fun stop() {
+    do {
+      return;
+    } while (missing);
+    x = 0;
+  }
+  fun find(n) {
+    while (1) {
+      var x = n + 1;
+      for (i = 0; i < 1; i += 1) {
+        switch (x) {
+          case v ->
+            if (v > 0) return v;
+            write(0);
+        }
+      }
+    }
+  }
+  write(stop());
+  write(find(x));
+  write([x, i]);
+}

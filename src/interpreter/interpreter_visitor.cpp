@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <deque>
 #include <map>
-#include <ranges>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -21,10 +20,14 @@ using runtime::Value;
 class InterpreterVisitor final : public NodeVisitor {
  public:
   InterpreterVisitor(runtime::Input& input, std::ostream& output,
-                     IntegerMode mode)
-      : input_(input.values), output_(output), mode_(mode), heap_(input.heap) {}
+                     IntegerMode mode, bool dynamic_scope)
+      : input_(input.values), output_(output), mode_(mode), heap_(input.heap),
+        dynamic_scope_(dynamic_scope) {}
 
-  void Run(const StmtPtr& program) { program->accept(*this); }
+  void Run(const StmtPtr& program) {
+    root_ = program.get();
+    program->accept(*this);
+  }
 
   // ============================================================
   // Expressions
@@ -117,7 +120,7 @@ class InterpreterVisitor final : public NodeVisitor {
   // ============================================================
 
   void Visit(BlockStmt& node) override {
-    for (const auto& statement : node.statements) statement->accept(*this);
+    ExecuteStatements(node.statements);
   }
 
   void Visit(ReadStmt& node) override {
@@ -167,7 +170,7 @@ class InterpreterVisitor final : public NodeVisitor {
   }
 
   void Visit(WhileStmt& node) override {
-    while (runtime::Integer(Eval(*node.condition)) != 0) {
+    while (!Returned() && runtime::Integer(Eval(*node.condition)) != 0) {
       node.body->accept(*this);
     }
   }
@@ -175,14 +178,14 @@ class InterpreterVisitor final : public NodeVisitor {
   void Visit(DoWhileStmt& node) override {
     do {
       node.body->accept(*this);
-    } while (runtime::Integer(Eval(*node.condition)) != 0);
+    } while (!Returned() && runtime::Integer(Eval(*node.condition)) != 0);
   }
 
   void Visit(ForStmt& node) override {
     node.initialization->accept(*this);
-    while (runtime::Integer(Eval(*node.condition)) != 0) {
+    while (!Returned() && runtime::Integer(Eval(*node.condition)) != 0) {
       node.body->accept(*this);
-      node.increment->accept(*this);
+      if (!Returned()) node.increment->accept(*this);
     }
   }
 
@@ -199,17 +202,21 @@ class InterpreterVisitor final : public NodeVisitor {
   void Visit(ReturnStmt& node) override {
     if (frames_.empty()) throw std::runtime_error("return outside function");
     if (node.value) frames_.back().result = Eval(*node.value);
+    frames_.back().returned = !dynamic_scope_;
   }
 
   void Visit(ScopeStmt& node) override {
     if (node.declarations.empty()) {
-      for (const auto& statement : node.statements) statement->accept(*this);
+      if (&node == root_ && node.statements.size() == 1) {
+        root_ = node.statements.front().get();
+      }
+      ExecuteStatements(node.statements);
       return;
     }
     scopes_.emplace_back();
     for (auto& declaration : node.declarations) {
       if (auto* var = std::get_if<VarDecl>(&declaration)) {
-        scopes_.back()[var->name] = std::int64_t{0};
+        scopes_.back()[var->name] = {std::int64_t{0}, &node == root_};
       } else {
         RegisterFunction(std::get<FunctionDecl>(declaration));
       }
@@ -221,7 +228,7 @@ class InterpreterVisitor final : public NodeVisitor {
         if (var->initializer) Store(var->name, Eval(*var->initializer));
       }
     }
-    for (const auto& statement : node.statements) statement->accept(*this);
+    ExecuteStatements(node.statements);
     scopes_.pop_back();
   }
 
@@ -236,9 +243,9 @@ class InterpreterVisitor final : public NodeVisitor {
       if (!Match(scrutinee, *branch.pattern, bindings)) continue;
       scopes_.emplace_back();
       for (const auto& [name, value] : bindings) {
-        scopes_.back()[name] = value;
+        scopes_.back()[name] = {value};
       }
-      for (const auto& statement : branch.statements) statement->accept(*this);
+      ExecuteStatements(branch.statements);
       scopes_.pop_back();
       matched = true;
       break;
@@ -266,9 +273,24 @@ class InterpreterVisitor final : public NodeVisitor {
  private:
   struct Frame {
     Value result;
+    std::size_t first_scope;
+    bool returned = false;
+  };
+  struct ScopeEntry {
+    Value value;
+    bool visible_in_calls = false;
   };
   using Bindings = std::vector<std::pair<std::string, Value>>;
-  using Environment = std::map<std::string, Value>;
+  using Environment = std::map<std::string, ScopeEntry>;
+
+  bool Returned() const { return !frames_.empty() && frames_.back().returned; }
+
+  void ExecuteStatements(const std::vector<StmtPtr>& statements) {
+    for (const auto& statement : statements) {
+      statement->accept(*this);
+      if (Returned()) break;
+    }
+  }
 
   void Push(Value value) { stack_.push_back(std::move(value)); }
 
@@ -306,9 +328,14 @@ class InterpreterVisitor final : public NodeVisitor {
   }
 
   Value* Lookup(const std::string& name) {
-    for (auto& scope : std::views::reverse(scopes_)) {
+    const auto first = frames_.empty() ? 0 : frames_.back().first_scope;
+    for (auto i = scopes_.size(); i > 0;) {
+      auto& scope = scopes_[--i];
       const auto found = scope.find(name);
-      if (found != scope.end()) return &found->second;
+      if (found == scope.end()) continue;
+      if (i >= first || found->second.visible_in_calls) {
+        return &found->second.value;
+      }
     }
     const auto found = variables_.find(name);
     return found == variables_.end() ? nullptr : &found->second;
@@ -337,30 +364,33 @@ class InterpreterVisitor final : public NodeVisitor {
         {ir::Function{declaration.name, declaration.parameters, 0},
          declaration.body.get()});
     functions_body_[&functions_.back().info] = declaration.body.get();
-    scopes_.back()[declaration.name] = &functions_.back().info;
+    scopes_.back()[declaration.name] = {&functions_.back().info, true};
+  }
+
+  const ir::Function& ResolveFunction(const std::string& name,
+                                      std::size_t arity) {
+    const auto* binding = Lookup(name);
+    if (!binding) throw std::runtime_error("undefined function: " + name);
+    const auto* callee = std::get_if<runtime::Function>(binding);
+    if (!callee) throw std::runtime_error("not a function: " + name);
+    if (arity != (*callee)->parameters.size()) {
+      throw std::runtime_error("wrong number of arguments for " + name);
+    }
+    return **callee;
   }
 
   // `keep_result` pushes the call result for expression-position calls.
   void Call(CallExpr& call, bool keep_result) {
     const auto* target = dynamic_cast<IdentifierExpr*>(call.callee.get());
     if (!target) throw std::runtime_error("expected function name");
+    const auto& info = ResolveFunction(target->name, call.arguments.size());
     for (const auto& argument : call.arguments) argument->accept(*this);
-    const auto* binding = Lookup(target->name);
-    if (!binding) {
-      throw std::runtime_error("undefined function: " + target->name);
-    }
-    const auto* callee = std::get_if<runtime::Function>(binding);
-    if (!callee) throw std::runtime_error("not a function: " + target->name);
-    const auto& info = **callee;
-    if (call.arguments.size() != info.parameters.size()) {
-      throw std::runtime_error("wrong number of arguments for " + target->name);
-    }
     const auto arguments = PopElements(call.arguments.size());
     Environment parameters;
     for (std::size_t i = 0; i < arguments.size(); ++i) {
-      parameters[info.parameters[i]] = arguments[i];
+      parameters[info.parameters[i]] = {arguments[i]};
     }
-    frames_.push_back({std::int64_t{0}});
+    frames_.push_back({std::int64_t{0}, dynamic_scope_ ? 0 : scopes_.size()});
     scopes_.push_back(std::move(parameters));
     functions_body_.at(&info)->accept(*this);
     const auto result = frames_.back().result;
@@ -481,7 +511,9 @@ class InterpreterVisitor final : public NodeVisitor {
   std::ostream& output_;
   IntegerMode mode_;
   runtime::Heap& heap_;
-  Environment variables_;
+  bool dynamic_scope_;
+  const Statement* root_ = nullptr;
+  std::map<std::string, Value> variables_;
   std::vector<Environment> scopes_;
   std::vector<Frame> frames_;
   std::vector<Value> stack_;
@@ -497,7 +529,7 @@ class InterpreterVisitor final : public NodeVisitor {
 }  // namespace
 
 void ExecuteAst(const StmtPtr& program, runtime::Input& input,
-                std::ostream& output, IntegerMode mode) {
-  InterpreterVisitor visitor(input, output, mode);
+                std::ostream& output, IntegerMode mode, bool dynamic_scope) {
+  InterpreterVisitor visitor(input, output, mode, dynamic_scope);
   visitor.Run(program);
 }

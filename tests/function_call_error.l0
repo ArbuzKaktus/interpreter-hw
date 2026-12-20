@@ -1,0 +1,11 @@
+{
+  var x;
+  fun sideEffect() {
+    write(99);
+    return 1;
+  }
+  read(which);
+  if (which == 1) missing(sideEffect());
+  if (which == 2) x(sideEffect());
+  if (which == 3) sideEffect(sideEffect());
+}

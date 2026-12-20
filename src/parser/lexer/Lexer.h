@@ -3,9 +3,12 @@
 
 #include "Token.h"
 
+#include <algorithm>
+#include <array>
+#include <stddef.h>
+#include <string>
 #include <string_view>
 #include <vector>
-#include <unordered_set>
 #include <unordered_map>
 #include <stdexcept>
 #include <cctype>
@@ -150,11 +153,9 @@ private:
         while (IsIdentifierCharacter(Peek()))
             Eat();
 
-        std::string word(
-            source_.substr(start, position_ - start)
-        );
+        const auto word = source_.substr(start, position_ - start);
 
-        if (Keywords().count(word)) {
+        if (IsKeyword(word)) {
             AddToken(TokenType::kKeyword, start);
         }
         else {
@@ -223,14 +224,15 @@ private:
     void TokenizePunctuationOrOperator() {
         size_t start = position_;
 
-        if (source_.substr(position_, 2) == "->") {
+        const auto remaining = source_.substr(position_);
+        if (remaining.starts_with("->")) {
             position_ += 2;
             AddToken(TokenType::kArrow, start);
             return;
         }
 
         // Longest match first.
-        static const std::vector<std::string_view> operators = {
+        static constexpr std::string_view operators[] = {
             "!!", "&&",
             "==", "!=", "<=", ">=",
             "+=", "-=", "*=", "/=", "%=",
@@ -239,7 +241,7 @@ private:
         };
 
         for (auto op : operators) {
-            if (source_.substr(position_, op.size()) == op) {
+            if (remaining.starts_with(op)) {
                 position_ += op.size();
                 AddToken(TokenType::kOperator, start);
                 return;
@@ -290,8 +292,8 @@ private:
         );
     }
 
-    static const std::unordered_set<std::string>& Keywords() {
-        static const std::unordered_set<std::string> keywords = {
+    static bool IsKeyword(std::string_view word) {
+        static constexpr auto keywords = std::to_array<std::string_view>({
             "read",
             "write",
             "while",
@@ -306,9 +308,9 @@ private:
             "return",
             "var",
             "fun"
-        };
+        });
 
-        return keywords;
+        return std::ranges::contains(keywords, word);
     }
 
 private:

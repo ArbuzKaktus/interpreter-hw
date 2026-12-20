@@ -1,8 +1,9 @@
 #include "compiler/ast_compiler.h"
 
-#include <limits>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -61,13 +62,11 @@ class Compiler {
                               : "const must be a signed 64-bit integer";
       if (!value.is_number_integer() ||
           (value.is_number_unsigned() &&
-           value.get<std::uint64_t>() >
-               std::numeric_limits<std::int64_t>::max())) {
+           !std::in_range<std::int64_t>(value.get<std::uint64_t>()))) {
         throw std::runtime_error(error);
       }
       const auto number = value.get<std::int64_t>();
-      if (check_int32_ && (number < std::numeric_limits<std::int32_t>::min() ||
-                           number > std::numeric_limits<std::int32_t>::max())) {
+      if (check_int32_ && !std::in_range<std::int32_t>(number)) {
         throw std::runtime_error(error);
       }
       Emit(ir::Push{number});
@@ -253,15 +252,15 @@ class Compiler {
     };
 
     if (pattern.is_string()) {
-      const auto name = pattern.get<std::string>();
-      const auto kind = !name.empty() && name.front() == '#'
+      const std::string_view name = pattern.get_ref<const std::string&>();
+      const auto kind = name.starts_with('#')
                             ? ir::FindPatternKind(name.substr(1))
                             : std::nullopt;
       if (kind) {
         test({*kind, {}});
       } else if (name != "_") {
         LoadPatternValue(path);
-        Emit(ir::String{name});
+        Emit(ir::String{std::string(name)});
         equality();
       }
     } else if (pattern.is_number_integer()) {

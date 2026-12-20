@@ -387,10 +387,7 @@ struct FunctionDecl {
         std::string name,
         std::vector<std::string> parameters,
         std::unique_ptr<ScopeStmt> body
-    )
-        : name(std::move(name))
-        , parameters(std::move(parameters))
-        , body(std::move(body)) {}
+    );
 };
 
 
@@ -407,6 +404,16 @@ struct ScopeStmt final : Statement {
         v.Visit(*this);
     }
 };
+
+
+inline FunctionDecl::FunctionDecl(
+    std::string name,
+    std::vector<std::string> parameters,
+    std::unique_ptr<ScopeStmt> body
+)
+    : name(std::move(name))
+    , parameters(std::move(parameters))
+    , body(std::move(body)) {}
 
 
 // ============================================================

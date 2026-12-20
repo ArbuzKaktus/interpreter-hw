@@ -10,7 +10,7 @@ namespace runtime {
 namespace {
 
 std::size_t CheckedIndex(std::int64_t index, std::size_t size) {
-  if (index < 0 || static_cast<std::uint64_t>(index) >= size) {
+  if (index < 0 || std::cmp_greater_equal(index, size)) {
     throw std::runtime_error("index " + std::to_string(index) +
                              " is out of bounds [0, " + std::to_string(size) +
                              ")");
@@ -90,10 +90,10 @@ void Heap::Set(const Value& value, std::int64_t index, Value element) {
   auto& bytes = std::get<std::string>(object);
   const auto position = CheckedIndex(index, bytes.size());
   const auto byte = Integer(element);
-  if (byte < 0 || byte > 255) {
+  if (!std::in_range<std::uint8_t>(byte)) {
     throw std::runtime_error("string element is outside the byte range");
   }
-  bytes[position] = static_cast<char>(static_cast<unsigned char>(byte));
+  bytes[position] = static_cast<char>(byte);
 }
 
 void Heap::Write(const Value& value, std::ostream& output) const {

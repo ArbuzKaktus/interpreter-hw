@@ -1,11 +1,11 @@
 #include "sm/sm_loader.h"
 
 #include <cstdint>
-#include <limits>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,18 +33,14 @@ ir::BinaryOp DecodeBinary(const json& operand) {
 }
 
 std::int64_t DecodeConstant(const json& operand) {
-  if (!operand.is_number_integer() ||
-      (operand.is_number_unsigned() &&
-       operand.get<std::uint64_t>() >
-           std::numeric_limits<std::int32_t>::max())) {
-    throw std::runtime_error("CONST expects a signed 32-bit integer");
+  if (operand.is_number_unsigned()) {
+    const auto value = operand.get<std::uint64_t>();
+    if (std::in_range<std::int32_t>(value)) return value;
+  } else if (operand.is_number_integer()) {
+    const auto value = operand.get<std::int64_t>();
+    if (std::in_range<std::int32_t>(value)) return value;
   }
-  const auto value = operand.get<std::int64_t>();
-  if (value < std::numeric_limits<std::int32_t>::min() ||
-      value > std::numeric_limits<std::int32_t>::max()) {
-    throw std::runtime_error("CONST expects a signed 32-bit integer");
-  }
-  return value;
+  throw std::runtime_error("CONST expects a signed 32-bit integer");
 }
 
 std::runtime_error ErrorAt(std::size_t index, const std::string& message) {
@@ -54,7 +50,8 @@ std::runtime_error ErrorAt(std::size_t index, const std::string& message) {
 
 ir::PatternTest DecodePattern(const json& operand) {
   if (operand.is_string()) {
-    if (const auto kind = ir::FindPatternKind(operand.get<std::string>())) {
+    const auto& name = operand.get_ref<const std::string&>();
+    if (const auto kind = ir::FindPatternKind(name)) {
       return {*kind, {}};
     }
   } else if (operand.is_object() && operand.size() == 1 &&

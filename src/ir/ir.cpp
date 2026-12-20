@@ -3,6 +3,7 @@
 #include <iomanip>
 #include <ostream>
 #include <stdexcept>
+#include <utility>
 
 namespace ir {
 namespace {
@@ -111,7 +112,7 @@ constexpr std::string_view kPatternNames[] = {"int", "string", "array", "sexp",
                                               "tag"};
 
 std::string_view PatternName(PatternKind kind) {
-  return kPatternNames[static_cast<std::size_t>(kind)];
+  return kPatternNames[std::to_underlying(kind)];
 }
 
 std::optional<PatternKind> FindPatternKind(std::string_view name) {

@@ -4,6 +4,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "cli/input.h"
@@ -49,7 +50,7 @@ void RunSm(const SmProgram& program, runtime::Input& input) {
         std::to_string(program.source_indices.at(error.pc())) + ": " +
         error.what());
   }
-  std::cout << output.str();
+  std::cout << output.view();
 }
 
 enum ExitCodes { SUCCESS, FAIL };
@@ -66,7 +67,7 @@ int main(int argc, char* argv[]) {
     bool emit_asm = false;
     std::string input_text;
     for (int index = 1; index < argc; ++index) {
-      const std::string argument = argv[index];
+      const std::string_view argument = argv[index];
       if (argument == "--help") {
         std::cout << "Usage: interpreter [program.json] [--sm] [--int32] "
                      "[--input 1,2,3] [--dump-ir | --emit-sm]\n";
@@ -104,9 +105,7 @@ int main(int argc, char* argv[]) {
       }
       source = &file;
     }
-    const bool is_source =
-        program_path.size() >= 3 &&
-        program_path.compare(program_path.size() - 3, 3, ".l0") == 0;
+    const bool is_source = program_path.ends_with(".l0");
     const auto json = is_source ? ParseSource(*source) : ParseProgram(*source);
     const bool is_sm = sm || json.is_array();
     if (emit_asm) {

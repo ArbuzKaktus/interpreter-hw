@@ -4,6 +4,7 @@
 #include <iterator>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -72,16 +73,17 @@ class JsonVisitor final : public NodeVisitor {
   template <typename T>
   json List(const std::vector<std::unique_ptr<T>>& nodes) {
     json list = {{"sexp", "nil"}, {"args", json::array()}};
-    for (auto it = nodes.rbegin(); it != nodes.rend(); ++it)
-      list = Cons(Convert(*it), std::move(list));
+    for (const auto& node : std::views::reverse(nodes))
+      list = Cons(Convert(node), std::move(list));
     return list;
   }
 
   json Statements(const std::vector<StmtPtr>& statements) {
     if (statements.empty()) return "skip";
-    auto it = statements.rbegin();
-    auto body = Convert(*it);
-    while (++it != statements.rend()) body = Seq(Convert(*it), std::move(body));
+    const auto reversed = std::views::reverse(statements);
+    auto body = Convert(reversed.front());
+    for (const auto& stmt : reversed | std::views::drop(1))
+      body = Seq(Convert(stmt), std::move(body));
     return body;
   }
 

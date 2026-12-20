@@ -1,9 +1,10 @@
 #include "sm/sm_writer.h"
 
-#include <limits>
+#include <cstdint>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -18,8 +19,7 @@ class Writer {
   explicit Writer(json& result) : result_(result) {}
 
   void operator()(const ir::Push& op) const {
-    if (op.value < std::numeric_limits<std::int32_t>::min() ||
-        op.value > std::numeric_limits<std::int32_t>::max()) {
+    if (!std::in_range<std::int32_t>(op.value)) {
       throw std::runtime_error(
           "SM constant is outside the signed 32-bit range");
     }
@@ -122,10 +122,11 @@ nlohmann::json WriteSm(const ir::Program& program) {
   auto result = json::array();
   const Writer writer(result);
   for (std::size_t address = 0; address < program.size(); ++address) {
-    if (targets.count(address)) result.push_back({{"LABEL", Label(address)}});
+    if (targets.contains(address))
+      result.push_back({{"LABEL", Label(address)}});
     std::visit(writer, program[address]);
   }
-  if (targets.count(program.size())) {
+  if (targets.contains(program.size())) {
     result.push_back({{"LABEL", Label(program.size())}});
   }
   return result;

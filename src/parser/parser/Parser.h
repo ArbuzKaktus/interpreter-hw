@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <memory>
@@ -373,6 +372,7 @@ private:
         if (IsOperator("=") || IsCompoundAssignment()) {
             std::string op = Current().lexeme;
             ++pos_;
+            if (op != "=") op = op.substr(0, 1);
 
             auto value = ParseExpression();
             OptionalSemicolon();

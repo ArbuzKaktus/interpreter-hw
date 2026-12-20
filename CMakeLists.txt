@@ -29,6 +29,9 @@ add_executable(interpreter
     src/cli/main.cpp
     src/cli/input.cpp
     src/compiler/ast_compiler.cpp
+    src/compiler/compile_visitor.cpp
+    src/interpreter/interpreter_visitor.cpp
+    src/parser/ast/ast_loader.cpp
     src/parser/source.cpp
     src/sm/sm_loader.cpp
     src/sm/sm_writer.cpp)

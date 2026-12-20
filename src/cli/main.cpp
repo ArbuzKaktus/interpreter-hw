@@ -9,15 +9,19 @@
 
 #include "cli/input.h"
 #include "compiler/ast_compiler.h"
+#include "compiler/arm64.h"
+#include "interpreter/interpreter_visitor.h"
+#include "parser/ast/ast_loader.h"
+#include "parser/lexer/Lexer.h"
+#include "parser/parser/Parser.h"
 #include "parser/source.h"
 #include "sm/sm_loader.h"
 #include "sm/sm_writer.h"
-#include "compiler/arm64.h"
 #include "vm/vm.h"
 
 namespace {
 
-nlohmann::json CompileSm(const nlohmann::json& ast) {
+nlohmann::json CompileSm(const StmtPtr& ast) {
   return WriteSm(CompileAst(ast, AstTarget::kStackMachine));
 }
 
@@ -65,12 +69,13 @@ int main(int argc, char* argv[]) {
     bool dump_ir = false;
     bool emit_sm = false;
     bool emit_asm = false;
+    bool emit_json = false;
     std::string input_text;
     for (int index = 1; index < argc; ++index) {
       const std::string_view argument = argv[index];
       if (argument == "--help") {
         std::cout << "Usage: interpreter [program.json] [--sm] [--int32] "
-                     "[--input 1,2,3] [--dump-ir | --emit-sm]\n";
+                     "[--input 1,2,3] [--dump-ir | --emit-sm | --emit-json]\n";
         std::cout << "       interpreter [program.json] [--sm] --emit-asm\n";
         return ExitCodes::SUCCESS;
       }
@@ -80,6 +85,8 @@ int main(int argc, char* argv[]) {
         emit_sm = true;
       } else if (argument == "--emit-asm") {
         emit_asm = true;
+      } else if (argument == "--emit-json") {
+        emit_json = true;
       } else if (argument == "--sm") {
         sm = true;
       } else if (argument == "--int32") {
@@ -106,14 +113,30 @@ int main(int argc, char* argv[]) {
       source = &file;
     }
     const bool is_source = program_path.ends_with(".l0");
-    const auto json = is_source ? ParseSource(*source) : ParseProgram(*source);
-    const bool is_sm = sm || json.is_array();
+    StmtPtr ast;
+    nlohmann::json json;
+    if (is_source) {
+      const std::string code(std::istreambuf_iterator<char>{*source}, {});
+      ast = Parser(Lexer(code).Tokenize()).Parse();
+    } else {
+      json = ParseProgram(*source);
+      if (!json.is_array()) ast = LoadProgram(json);
+    }
+    const bool is_sm = sm || (!is_source && json.is_array());
     if (emit_asm) {
-      if (emit_sm || dump_ir) {
+      if (emit_sm || dump_ir || emit_json) {
         throw std::runtime_error(
-            "--emit-asm cannot be combined with --emit-sm or --dump-ir");
+            "--emit-asm cannot be combined with --emit-sm, --emit-json or "
+            "--dump-ir");
       }
-      std::cout << (is_sm ? EmitArm64(json) : EmitArm64(CompileSm(json)));
+      std::cout << (is_sm ? EmitArm64(json) : EmitArm64(CompileSm(ast)));
+      return ExitCodes::SUCCESS;
+    }
+    if (emit_json) {
+      if (is_sm || emit_sm || emit_asm) {
+        throw std::runtime_error("--emit-json requires AST input");
+      }
+      std::cout << EmitJson(ast).dump(2) << '\n';
       return ExitCodes::SUCCESS;
     }
     if (emit_sm) {
@@ -121,7 +144,7 @@ int main(int argc, char* argv[]) {
         throw std::runtime_error(
             "--emit-sm requires AST input and no --dump-ir");
       }
-      std::cout << CompileSm(json).dump(2) << '\n';
+      std::cout << CompileSm(ast).dump(2) << '\n';
       return ExitCodes::SUCCESS;
     }
     const bool use_int32 = is_sm || ast_int32;
@@ -134,12 +157,14 @@ int main(int argc, char* argv[]) {
         RunSm(program, input);
       }
     } else {
-      const auto program = CompileAst(json, AstTarget::kInterpreter, use_int32);
+      // Compile first: the whole AST is validated before execution.
+      const auto program = CompileAst(ast, AstTarget::kInterpreter, use_int32);
       if (dump_ir) {
         ir::Dump(program, std::cout);
       } else {
-        Execute(program, input, std::cout,
-                use_int32 ? IntegerMode::kWrapping32 : IntegerMode::kChecked64);
+        ExecuteAst(ast, input, std::cout,
+                   use_int32 ? IntegerMode::kWrapping32
+                             : IntegerMode::kChecked64);
       }
     }
   } catch (const std::exception& error) {

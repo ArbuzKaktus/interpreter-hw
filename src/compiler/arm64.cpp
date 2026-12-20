@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -13,6 +14,10 @@ namespace {
 
 class Emitter {
  public:
+  Emitter() = default;
+
+  void PlaceLabel(std::size_t pc) { body_ << "L" << pc << ":\n"; }
+
   void Emit(const ir::Instruction& instruction, const nlohmann::json& source) {
     if (const auto* op = std::get_if<ir::Push>(&instruction)) {
       const auto bits = static_cast<std::uint32_t>(op->value);
@@ -35,6 +40,23 @@ class Emitter {
             << source.at("ST").dump() << '\n';
     } else if (const auto* op = std::get_if<ir::Binary>(&instruction)) {
       Binary(op->op);
+    } else if (const auto* op = std::get_if<ir::Jump>(&instruction)) {
+      body_ << "  b L" << op->target << " // JMP\n";
+    } else if (const auto* op = std::get_if<ir::Branch>(&instruction)) {
+      // JZ takes the branch on zero, JNZ on a nonzero value.
+      Pop("w8");
+      body_ << "  cmp w8, #0\n  b." << (op->when_true ? "ne" : "eq") << " L"
+            << op->target << '\n';
+    } else if (std::holds_alternative<ir::ToBool>(instruction)) {
+      Pop("w8");
+      body_ << "  cmp w8, #0\n  cset w8, ne\n";
+      Push();
+    } else if (std::holds_alternative<ir::Dup>(instruction)) {
+      Pop("w8");
+      Push();
+      Push();
+    } else if (std::holds_alternative<ir::Drop>(instruction)) {
+      Pop("w8");
     } else if (std::holds_alternative<ir::Write>(instruction)) {
       writes_ = true;
       Pop("w8");
@@ -90,6 +112,22 @@ class Emitter {
 
   void Binary(ir::BinaryOp op) {
     using Op = ir::BinaryOp;
+    if (ir::IsComparison(op)) {
+      Pop("w9");
+      Pop("w8");
+      body_ << "  cmp w8, w9\n  cset w8, " << Condition(op) << '\n';
+      Push();
+      return;
+    }
+    if (op == Op::kAnd || op == Op::kOr) {
+      Pop("w9");
+      Pop("w8");
+      body_ << "  cmp w8, #0\n  cset w8, ne\n"
+               "  cmp w9, #0\n  cset w9, ne\n"
+            << "  " << (op == Op::kAnd ? "and" : "orr") << " w8, w8, w9\n";
+      Push();
+      return;
+    }
     if (!ir::IsArithmetic(op)) {
       throw std::runtime_error("unsupported ARM64 BINOP: " +
                                std::string(ir::Symbol(op)));
@@ -122,6 +160,26 @@ class Emitter {
     Push();
   }
 
+  static const char* Condition(ir::BinaryOp op) {
+    using Op = ir::BinaryOp;
+    switch (op) {
+      case Op::kEq:
+        return "eq";
+      case Op::kNe:
+        return "ne";
+      case Op::kLt:
+        return "lt";
+      case Op::kLe:
+        return "le";
+      case Op::kGt:
+        return "gt";
+      case Op::kGe:
+        return "ge";
+      default:
+        throw std::logic_error("invalid comparison operator");
+    }
+  }
+
   std::ostringstream body_;
   std::map<std::string, std::size_t> variables_;
   std::vector<std::size_t> slots_;
@@ -134,8 +192,21 @@ class Emitter {
 
 std::string EmitArm64(const nlohmann::json& sm) {
   const auto program = LoadSm(sm);
+  std::set<std::size_t> targets;
+  for (const auto& instruction : program.instructions) {
+    if (const auto* jump = std::get_if<ir::Jump>(&instruction)) {
+      targets.insert(jump->target);
+    } else if (const auto* branch = std::get_if<ir::Branch>(&instruction)) {
+      targets.insert(branch->target);
+    }
+  }
+  if (!targets.empty() && *targets.rbegin() > program.instructions.size()) {
+    throw std::logic_error("IR jump outside the program");
+  }
+
   Emitter emitter;
   for (std::size_t pc = 0; pc < program.instructions.size(); ++pc) {
+    if (targets.contains(pc)) emitter.PlaceLabel(pc);
     const auto index = program.source_indices[pc];
     try {
       emitter.Emit(program.instructions[pc], sm[index]);
@@ -143,6 +214,9 @@ std::string EmitArm64(const nlohmann::json& sm) {
       throw std::runtime_error("SM instruction " + std::to_string(index) +
                                ": " + error.what());
     }
+  }
+  if (targets.contains(program.instructions.size())) {
+    emitter.PlaceLabel(program.instructions.size());
   }
   return emitter.Finish();
 }

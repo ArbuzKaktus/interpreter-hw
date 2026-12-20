@@ -137,11 +137,11 @@ class JsonVisitor final : public NodeVisitor {
     auto value = Convert(node.value);
     if (target.contains("var")) {
       json assignment = {{"dst", target.at("var")}, {"src", std::move(value)}};
-      if (node.op != "=") assignment["op"] = node.op.substr(0, 1);
+      if (node.op != "=") assignment["op"] = node.op;
       result_ = {{"assn", std::move(assignment)}};
     } else if (target.contains("elem")) {
       if (node.op != "=")
-        value = {{"binop", node.op.substr(0, 1)},
+        value = {{"binop", node.op},
                  {"left", target},
                  {"right", std::move(value)}};
       result_ = {{"set",
@@ -151,6 +151,12 @@ class JsonVisitor final : public NodeVisitor {
     } else {
       throw std::runtime_error("invalid assignment target");
     }
+  }
+  void Visit(SetElemStmt& node) override {
+    result_ = {{"set",
+                {{"dst", Convert(node.object)},
+                 {"idx", Convert(node.index)},
+                 {"value", Convert(node.value)}}}};
   }
   void Visit(WhileStmt& node) override {
     result_ = {
@@ -244,7 +250,11 @@ class JsonVisitor final : public NodeVisitor {
 };
 }  // namespace
 
+nlohmann::json EmitJson(const StmtPtr& program) {
+  return JsonVisitor().Convert(program);
+}
+
 nlohmann::json ParseSource(std::istream& source) {
   const std::string code(std::istreambuf_iterator<char>{source}, {});
-  return JsonVisitor().Convert(Parser(Lexer(code).Tokenize()).Parse());
+  return EmitJson(Parser(Lexer(code).Tokenize()).Parse());
 }

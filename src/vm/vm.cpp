@@ -1,6 +1,5 @@
 #include "vm/vm.h"
 
-#include <limits>
 #include <map>
 #include <optional>
 #include <ostream>
@@ -11,66 +10,10 @@
 #include <utility>
 #include <vector>
 
+#include "vm/arithmetic.h"
 #include "vm/value.h"
 
 namespace {
-
-std::int64_t Wrap32(std::int64_t value) {
-  return static_cast<std::int32_t>(value);
-}
-
-std::int64_t Apply(ir::BinaryOp op, std::int64_t left, std::int64_t right,
-                   IntegerMode mode) {
-  using Op = ir::BinaryOp;
-  if (op == Op::kDiv || op == Op::kRem) {
-    if (right == 0) {
-      throw std::runtime_error(op == Op::kDiv ? "division by zero"
-                                              : "remainder by zero");
-    }
-    if (left == std::numeric_limits<std::int64_t>::min() && right == -1) {
-      if (op == Op::kRem) return 0;
-      throw std::runtime_error("integer overflow");
-    }
-  }
-
-  std::int64_t result;
-  switch (op) {
-    case Op::kAdd:
-      if (mode == IntegerMode::kWrapping32) return Wrap32(left + right);
-      if (!__builtin_add_overflow(left, right, &result)) return result;
-      break;
-    case Op::kSub:
-      if (mode == IntegerMode::kWrapping32) return Wrap32(left - right);
-      if (!__builtin_sub_overflow(left, right, &result)) return result;
-      break;
-    case Op::kMul:
-      if (mode == IntegerMode::kWrapping32) return Wrap32(left * right);
-      if (!__builtin_mul_overflow(left, right, &result)) return result;
-      break;
-    case Op::kDiv:
-      return mode == IntegerMode::kWrapping32 ? Wrap32(left / right)
-                                              : left / right;
-    case Op::kRem:
-      return left % right;
-    case Op::kEq:
-      return left == right;
-    case Op::kNe:
-      return left != right;
-    case Op::kLt:
-      return left < right;
-    case Op::kLe:
-      return left <= right;
-    case Op::kGt:
-      return left > right;
-    case Op::kGe:
-      return left >= right;
-    case Op::kAnd:
-      return left != 0 && right != 0;
-    case Op::kOr:
-      return left != 0 || right != 0;
-  }
-  throw std::runtime_error("integer overflow");
-}
 
 class Machine {
  public:
@@ -106,8 +49,9 @@ class Machine {
   }
 
   void Step(const ir::Push& op) {
-    stack_.push_back(mode_ == IntegerMode::kWrapping32 ? Wrap32(op.value)
-                                                       : op.value);
+    stack_.push_back(mode_ == IntegerMode::kWrapping32
+                         ? runtime::Wrap32(op.value)
+                         : op.value);
   }
 
   runtime::Value* Lookup(const std::string& name) {
@@ -165,24 +109,8 @@ class Machine {
   void Step(const ir::Binary& op) {
     const auto right = Pop();
     const auto left = Pop();
-    if (op.op == ir::BinaryOp::kAdd) {
-      if (const auto result = heap_.TryConcat(left, right)) {
-        stack_.push_back(*result);
-        return;
-      }
-    }
-    if (ir::IsComparison(op.op)) {
-      const auto order = heap_.Compare(left, right);
-      if (!order && op.op != ir::BinaryOp::kEq) {
-        throw std::runtime_error("incompatible operands for " +
-                                 std::string(ir::Symbol(op.op)));
-      }
-      const auto result = order ? Apply(op.op, *order, 0, mode_) : 0;
-      stack_.push_back(result);
-      return;
-    }
     stack_.push_back(
-        Apply(op.op, runtime::Integer(left), runtime::Integer(right), mode_));
+        runtime::BinaryResult(op.op, left, right, heap_, mode_));
   }
 
   void Step(const ir::ToBool&) {

@@ -42,3 +42,15 @@ if(NOT status STREQUAL "1" OR NOT asm STREQUAL ""
    OR NOT error MATCHES "SM instruction 2: unsupported.*READ")
   message(FATAL_ERROR "Expected READ diagnostic without assembly: ${error}${asm}")
 endif()
+
+# Control flow: a countdown loop must place labels and conditional branches.
+check_program([=[
+  [{"CONST":3},{"ST":"i"},{"LABEL":"loop"},{"LD":"i"},{"CONST":0},
+   {"BINOP":">"},{"JZ":"done"},{"LD":"i"},{"CONST":1},{"BINOP":"-"},
+   {"ST":"i"},{"JMP":"loop"},{"LABEL":"done"},{"LD":"i"},"WRITE"]
+]=] "b\\.eq" 0 "0\\n")
+
+# Comparisons are computed with cmp/cset.
+check_program([=[
+  [{"CONST":2},{"CONST":3},{"BINOP":"<"},"WRITE"]
+]=] "cset w8, lt" 0 "1\\n")

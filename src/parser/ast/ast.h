@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "Visitor.h"
@@ -257,6 +256,27 @@ struct AssignStmt final : Statement {
     )
         : target(std::move(target))
         , op(std::move(op))
+        , value(std::move(value)) {}
+
+    void accept(NodeVisitor& v) override {
+        v.Visit(*this);
+    }
+};
+
+
+// primary "[" expr "]" = expr
+struct SetElemStmt final : Statement {
+    ExprPtr object;
+    ExprPtr index;
+    ExprPtr value;
+
+    SetElemStmt(
+        ExprPtr object,
+        ExprPtr index,
+        ExprPtr value
+    )
+        : object(std::move(object))
+        , index(std::move(index))
         , value(std::move(value)) {}
 
     void accept(NodeVisitor& v) override {

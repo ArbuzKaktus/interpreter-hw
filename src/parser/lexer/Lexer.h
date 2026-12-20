@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "Token.h"
@@ -279,7 +278,7 @@ private:
     bool IsIdentifierCharacter(char c) const {
         return std::isalnum(
             static_cast<unsigned char>(c)
-        ) || c == '_';
+        ) || c == '_' || c == '\'';
     }
 
     void AddToken(TokenType type, size_t start) {

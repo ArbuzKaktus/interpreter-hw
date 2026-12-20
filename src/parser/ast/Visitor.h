@@ -15,6 +15,7 @@ struct ReadStmt;
 struct WriteStmt;
 struct ExprStmt;
 struct AssignStmt;
+struct SetElemStmt;
 struct WhileStmt;
 struct DoWhileStmt;
 struct ForStmt;
@@ -54,6 +55,7 @@ public:
     virtual void Visit(WriteStmt&) = 0;
     virtual void Visit(ExprStmt&) = 0;
     virtual void Visit(AssignStmt&) = 0;
+    virtual void Visit(SetElemStmt&) = 0;
     virtual void Visit(WhileStmt&) = 0;
     virtual void Visit(DoWhileStmt&) = 0;
     virtual void Visit(ForStmt&) = 0;

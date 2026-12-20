@@ -1,5 +1,4 @@
 #include <cstdint>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -136,7 +135,8 @@ int main(int argc, char* argv[]) {
       source = &file;
     }
     const bool is_source =
-        std::filesystem::path(program_path).extension() == ".l0";
+        program_path.size() >= 3 &&
+        program_path.compare(program_path.size() - 3, 3, ".l0") == 0;
     const auto json = is_source ? ParseSource(*source) : ParseProgram(*source);
     const bool is_sm = sm || json.is_array();
     if (emit_sm) {

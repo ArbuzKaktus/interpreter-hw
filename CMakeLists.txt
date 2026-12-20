@@ -176,6 +176,18 @@ add_interpreter_test(
     ""
     "5\\n2\\n98\\n3\\n"
 )
+add_interpreter_test(
+    array_operations
+    array_operations.l0
+    ""
+    "[1, [4]]\\n[3]\\n[9, [4], 8]\\n1\\n1\\n1\\n1\\n"
+)
+add_test(
+    NAME sm_array_operations_roundtrip
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/array_operations.l0
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/expression_roundtrip.cmake)
 add_interpreter_test(ast_string_concat string_concat.json "" "\"n=-12!\"\\n")
 add_interpreter_test(sm_string_concat sm/string_concat.json "" "\"3/10\"\\n\"3/\"\\n")
 add_interpreter_test(sm_string_alias sm/string_alias.json "" "90\\n90\\n3\\n")
@@ -185,7 +197,7 @@ add_interpreter_test(
     ast_structural_comparison
     structural_comparison.json
     ""
-    "1\\n1\\n1\\n0\\n0\\n"
+    "1\\n0\\n1\\n0\\n0\\n"
 )
 add_interpreter_test(ast_pattern_fallback pattern_fallback.json "" "4\\n")
 add_interpreter_test(ast_array_pattern_string array_pattern_string.json "" "1\\n")

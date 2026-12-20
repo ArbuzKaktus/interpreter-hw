@@ -1,5 +1,6 @@
 #include "vm/value.h"
 
+#include <algorithm>
 #include <iomanip>
 #include <ostream>
 #include <stdexcept>
@@ -38,12 +39,23 @@ Reference Heap::Allocate(Object object) {
 
 std::optional<Reference> Heap::TryConcat(const Value& left,
                                          const Value& right) {
-  const auto as_string = [this](const Value& value) {
+  const auto object = [this](const Value& value) -> const Object* {
     const auto* ref = std::get_if<Reference>(&value);
-    return ref ? std::get_if<std::string>(&objects_.at(ref->index)) : nullptr;
+    return ref ? &objects_.at(ref->index) : nullptr;
   };
-  const auto* a = as_string(left);
-  const auto* b = as_string(right);
+  const auto* x = object(left);
+  const auto* y = object(right);
+  const auto* first = std::get_if<Array>(x);
+  const auto* second = std::get_if<Array>(y);
+  if (first && second) {
+    Array result;
+    result.reserve(first->size() + second->size());
+    result.insert(result.end(), first->begin(), first->end());
+    result.insert(result.end(), second->begin(), second->end());
+    return Allocate(std::move(result));
+  }
+  const auto* a = std::get_if<std::string>(x);
+  const auto* b = std::get_if<std::string>(y);
   if (a && b) return Allocate(*a + *b);
   if (a) return Allocate(*a + std::to_string(Integer(right)));
   if (b) return Allocate(std::to_string(Integer(left)) + *b);
@@ -227,13 +239,15 @@ std::optional<int> Heap::Compare(const Value& left, const Value& right,
   if (xs && xs->tag != ys->tag) return xs->tag.compare(ys->tag);
   const auto& first = xs ? xs->fields : std::get<Array>(x);
   const auto& second = ys ? ys->fields : std::get<Array>(y);
-  if (first.size() != second.size())
-    return first.size() < second.size() ? -1 : 1;
-  for (std::size_t i = 0; i < first.size(); ++i) {
+  const int size_order =
+      first.size() < second.size() ? -1 : first.size() > second.size() ? 1 : 0;
+  if (xs && size_order != 0) return size_order;
+  const auto common = std::min(first.size(), second.size());
+  for (std::size_t i = 0; i < common; ++i) {
     const auto result = Compare(first[i], second[i], visited);
     if (!result || *result != 0) return result;
   }
-  return 0;
+  return size_order;
 }
 
 }  // namespace runtime

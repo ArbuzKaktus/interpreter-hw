@@ -63,9 +63,21 @@ class ProcessTest : public testing::Test {
  private:
   static std::string Quote(const std::string& value) {
 #ifdef _WIN32
-    if (value.find_first_of("\"%\r\n") != std::string::npos)
+    if (value.find_first_of("%\r\n") != std::string::npos)
       throw std::runtime_error("Unsupported cmd.exe argument");
-    return "\"" + value + "\"";
+    std::string quoted = "\"";
+    std::size_t slashes = 0;
+    for (char c : value) {
+      if (c == '\\') {
+        ++slashes;
+      } else {
+        quoted.append(c == '"' ? 2 * slashes + 1 : slashes, '\\');
+        quoted += c;
+        slashes = 0;
+      }
+    }
+    quoted.append(2 * slashes, '\\');
+    return quoted + '"';
 #else
     std::string quoted = "'";
     for (char c : value) {

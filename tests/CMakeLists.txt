@@ -24,5 +24,5 @@ target_compile_definitions(interpreter_tests PRIVATE
     TEST_INTERPRETER="$<TARGET_FILE:interpreter>"
     TEST_COMPILER="${CMAKE_CXX_COMPILER}")
 add_dependencies(interpreter_tests interpreter)
-gtest_discover_tests(interpreter_tests DISCOVERY_MODE PRE_TEST
+gtest_discover_tests(interpreter_tests DISCOVERY_MODE PRE_TEST NO_PRETTY_VALUES
     PROPERTIES TIMEOUT 20)

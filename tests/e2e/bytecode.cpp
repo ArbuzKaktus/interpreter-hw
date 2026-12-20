@@ -65,7 +65,7 @@ INSTANTIATE_TEST_SUITE_P(Teacher, Bytecode, testing::Values(
     Example{"Loop", "", "0\n1\n"}, Example{"DoWhile", "", "3\n2\n1\n"},
     Example{"Compound", "", "8\n"}, Example{"String", "", "3\n"},
     Example{"Array", "", "[5, 6]\n"}, Example{"Index", "", "7\n"},
-    Example{"Sexp", "", "Pair(1, 2)\n"}, Example{"List", "", "{1, 2}\n"}),
+    Example{"Sexp", "", "Pair (1, 2)\n"}, Example{"List", "", "{1, 2}\n"}),
     [](const testing::TestParamInfo<Example>& info) {
       return info.param.name + info.param.input;
     });

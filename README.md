@@ -360,3 +360,36 @@ IR — плоский список стековых команд. Выражен
 командами, и добавьте трансляцию в компилятор AST. Если нужна новая команда,
 добавьте её тип в `src/ir/ir.h`, исполнение в `src/vm/vm.cpp` и печать
 в `src/ir/ir.cpp`.
+
+## GoogleTest
+
+CMake использует установленный GTest версии 1.12 или новее либо получает
+GoogleTest v1.17.0 через FetchContent. Для автономной сборки можно указать
+`-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/path/to/googletest` и
+`-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=/path/to/json`.
+Параметр `-DBUILD_TESTING=OFF` отключает все тесты и загрузку GoogleTest.
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 3
+ctest --test-dir build --output-on-failure -j 4
+./build/tests/interpreter_tests --gtest_list_tests
+```
+
+На macOS ARM64 для проверки генерации ассемблера добавьте
+`-DENABLE_ARM64_TESTS=ON` при конфигурации. Эти тесты требуют нативного
+запуска и компилятора с поддержкой `-arch arm64`. По умолчанию они отключены.
+
+Наборы в `tests/unit` обращаются к компонентам напрямую. В `tests/e2e`
+фикстура запускает отдельные процессы и создаёт временный каталог для
+каждого теста. Файлы в `tests/e2e/data` используются только для чтения.
+
+- В `execution` сравниваются stdout и код завершения для исходной программы
+  и её байткода. В `args.txt` каждый аргумент CLI записан отдельной строкой.
+- В `bytecode` лежат экспорты [площадки преподавателя](https://dboulytchev.github.io/)
+  из режима Abstract Machine Compiler/Interpreter. Для сравнения JSON
+  метки заменяются адресами команд. Оба варианта кода запускаются в VM.
+  В ShortCircuit исходный эталон вызывает деление на ноль, поэтому рядом
+  сохранён исправленный вручную `corrected.json` с условным переходом.
+- В `arm64` сравнивается текст ассемблера, затем компилируется свежий
+  файл и проверяются stdout и статус завершения полученного бинарника.

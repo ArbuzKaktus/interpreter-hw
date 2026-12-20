@@ -1,0 +1,10 @@
+{
+  fun eval(expr) {
+    switch (expr) {
+      case Num(n) -> return n
+    | case Add({left, right}) -> return eval(left) + eval(right)
+    | case Mul({left, right}) -> return eval(left) * eval(right)
+    }
+  }
+  write(eval(Add({Num(2), Mul({Num(3), Num(8)})})))
+}

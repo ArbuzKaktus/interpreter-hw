@@ -1,0 +1,61 @@
+{
+  nil = "NEVER USE THIS VALUE IT IS NIL" ;
+  -- 2 + (3 * 8)
+  expr = [
+    "+",
+    ["n", 2],
+    [
+      "*",
+      ["n", 3],
+      ["n", 8]
+    ]
+  ] ;
+
+  st_x = nil ;
+  st_a = [ [ "expr", expr ], nil ] ;
+  while (st_a.length != nil.length) {
+    action = st_a [0] ;
+    st_a = st_a [1] ;
+
+    if ( action [0] == "expr" ) {
+      e = action [1] ;
+
+      if (e [0] == "n") {
+        st_x = [ e [1], st_x ] ;
+      } elif (e [0] == "+") {
+        st_a = [ [ "eval", "+" ], st_a ] ;
+        st_a = [ [ "expr", e [2] ], st_a ] ;
+        st_a = [ [ "expr", e [1] ], st_a ] ;
+      } elif (e [0] == "*") {
+        st_a = [ [ "eval", "*" ], st_a ] ;
+        st_a = [ [ "expr", e [2] ], st_a ] ;
+        st_a = [ [ "expr", e [1] ], st_a ] ;
+      } else {
+        write (["unknown expr type", e [0]]) ;
+        write ("" == 0)
+      }
+    } elif (action [0] == "eval") {
+      if (action [1] == "+") {
+        v_2 = st_x [0] ;
+        st_x = st_x [1] ;
+        v_1 = st_x [0] ;
+        st_x = st_x [1] ;
+        st_x = [ v_1 + v_2, st_x ] ;
+      } elif (action [1] == "*") {
+        v_2 = st_x [0] ;
+        st_x = st_x [1] ;
+        v_1 = st_x [0] ;
+        st_x = st_x [1] ;
+        st_x = [ v_1 * v_2, st_x ] ;
+      } else {
+        write (["unknown eval type", action [1]]) ;
+        write ("" == 0)
+      }
+    } else {
+      write (["unknown action type", action [0]]) ;
+      write ("" == 0)
+    }
+  }
+
+  write (st_x)
+}

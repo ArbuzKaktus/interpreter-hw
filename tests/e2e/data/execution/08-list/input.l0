@@ -1,0 +1,24 @@
+{
+  xs = {1, 2, 3, 4, 5};
+
+  cont = 1
+  depth = 0
+  while (cont) {
+    switch (xs) {
+      case {} ->
+        write ("nil") ;
+        cont = 0
+    | case x:ys ->
+        write ("cons (") ;
+        write (x) ;
+        write (", ") ;
+        depth += 1 ;
+        xs = ys
+    }
+  }
+
+  while (depth) {
+    write (")") ;
+    depth -= 1
+  }
+}

@@ -1,0 +1,13 @@
+{
+  read(n)
+  a = [0];
+  for (i = 0; i < n; i += 1) a[0] += i
+  switch (n : 2 : {a[0]}) {
+    case x : 2 : {y} ->
+      if (x == 0) skip
+      elif (x == 1) skip
+      elif (x == 5 !! 1 && 0) write(x + y)
+      else skip
+  | case _ -> write(-1)
+  }
+}

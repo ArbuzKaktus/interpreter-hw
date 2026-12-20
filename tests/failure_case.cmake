@@ -1,4 +1,3 @@
-# Generic script for a failing integration test.
 execute_process(
   COMMAND "${INTERPRETER}" "${AST}" --input "${INPUT}" ${MODE}
   RESULT_VARIABLE status

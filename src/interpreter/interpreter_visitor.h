@@ -10,4 +10,4 @@ void ExecuteAst(const StmtPtr& program, runtime::Input& input,
                 std::ostream& output, IntegerMode mode = IntegerMode::kChecked64,
                 bool dynamic_scope = false);
 
-#endif  // HW1_SRC_INTERPRETER_INTERPRETER_VISITOR_H_
+#endif

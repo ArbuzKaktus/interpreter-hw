@@ -265,7 +265,6 @@ class Machine {
     frame.stack_base = stack_.size() - op.arity;
     frame.scope_base = scopes_.size();
     pc_ = function.entry;
-    // Older IR binds parameters by name without OPEN_FRAME.
     if (!std::holds_alternative<ir::OpenFrame>(program_[pc_])) {
       const auto args = PopElements(op.arity);
       auto& parameters = scopes_.emplace_back();
@@ -322,7 +321,7 @@ class Machine {
   std::size_t input_position_ = 0;
 };
 
-}  // namespace
+}
 
 void Execute(const ir::Program& program, runtime::Input& input,
              std::ostream& output, IntegerMode mode) {

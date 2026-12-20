@@ -39,7 +39,6 @@ LIST_OUTPUT = (
     + '"nil"\n' + '")"\n' * 5
 )
 CASES = [
-    # Source, --input, exact stdout
     ("03-increment.l0", "4", "5\n"),
     ("04-assign.l0", None, "1\n"),
     ("05-stacks.l0", None, '[26, "NEVER USE THIS VALUE IT IS NIL"]\n'),

@@ -12,4 +12,4 @@ ir::Program CompileAst(const nlohmann::json& ast,
                        AstTarget target = AstTarget::kInterpreter,
                        bool check_int32 = false);
 
-#endif  // HW1_SRC_COMPILER_AST_COMPILER_H_
+#endif

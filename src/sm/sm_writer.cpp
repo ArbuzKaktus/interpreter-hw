@@ -111,7 +111,7 @@ class Writer {
   json& result_;
 };
 
-}  // namespace
+}
 
 nlohmann::json WriteSm(const ir::Program& program) {
   std::set<std::size_t> targets;

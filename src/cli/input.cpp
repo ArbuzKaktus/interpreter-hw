@@ -95,7 +95,7 @@ class InputParser {
   runtime::Heap heap_;
 };
 
-}  // namespace
+}
 
 runtime::Input ParseInput(const std::string& text, bool sm) {
   if (text.empty()) return {};

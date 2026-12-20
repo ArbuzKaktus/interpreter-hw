@@ -211,8 +211,6 @@ class InterpreterVisitor final : public NodeVisitor {
         RegisterFunction(std::get<FunctionDecl>(declaration));
       }
     }
-    // Source-order initializers run after every name of the scope exists,
-    // exactly where the playground form hoists them into the body.
     for (auto& declaration : node.declarations) {
       if (auto* var = std::get_if<VarDecl>(&declaration)) {
         if (var->initializer) Store(var->name, Eval(*var->initializer));
@@ -477,7 +475,6 @@ class InterpreterVisitor final : public NodeVisitor {
       if (const auto kind = ir::FindPatternKind(node->type)) {
         return test({*kind, {}});
       }
-      // An unknown #tag degrades to a plain string pattern.
       return equality(heap_.Allocate("#" + node->type));
     }
     if (auto* node = dynamic_cast<NestedPattern*>(&pattern)) {
@@ -507,7 +504,7 @@ class InterpreterVisitor final : public NodeVisitor {
   std::map<const ir::Function*, ScopeStmt*> functions_body_;
 };
 
-}  // namespace
+}
 
 void ExecuteAst(const StmtPtr& program, runtime::Input& input,
                 std::ostream& output, IntegerMode mode, bool dynamic_scope) {

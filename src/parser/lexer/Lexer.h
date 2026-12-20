@@ -230,7 +230,6 @@ private:
             return;
         }
 
-        // Longest match first.
         static constexpr std::string_view operators[] = {
             "!!", "&&",
             "==", "!=", "<=", ">=",

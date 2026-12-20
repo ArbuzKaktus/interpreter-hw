@@ -191,8 +191,6 @@ std::vector<StmtPtr> LoadSequence(const json& statement) {
   return result;
 }
 
-// A function body is a scope; the playground JSON only wraps it into a
-// "scope" node when the body declares something.
 std::unique_ptr<ScopeStmt> LoadFunctionBody(const json& body) {
   if (body.is_object() && body.contains("scope")) {
     return LoadScopeBody(body.at("scope"));
@@ -316,7 +314,7 @@ StmtPtr LoadStatement(const json& statement) {
   throw std::runtime_error("unknown statement type");
 }
 
-}  // namespace
+}
 
 StmtPtr LoadProgram(const nlohmann::json& program) {
   if (program.is_string() && program == "skip") {

@@ -37,4 +37,4 @@ inline std::int64_t DecodeCharacter(const std::string& token) {
   }
 }
 
-#endif  // HW1_SRC_PARSER_LITERALS_H_
+#endif

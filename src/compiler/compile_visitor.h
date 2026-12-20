@@ -83,11 +83,9 @@ class CompileVisitor final : public NodeVisitor {
   bool check_int32_;
   ir::Program program_;
   std::optional<Frame> frame_;
-  // Pattern context: the path to the subvalue under test plus the failure
-  // jumps and bindings of the branch being compiled.
   Path path_;
   std::vector<std::size_t>* failures_ = nullptr;
   Bindings* bindings_ = nullptr;
 };
 
-#endif  // HW1_SRC_COMPILER_COMPILE_VISITOR_H_
+#endif

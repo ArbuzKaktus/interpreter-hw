@@ -84,6 +84,6 @@ inline Value BinaryResult(ir::BinaryOp op, const Value& left,
   return Apply(op, Integer(left), Integer(right), mode);
 }
 
-}  // namespace runtime
+}
 
-#endif  // HW1_SRC_VM_ARITHMETIC_H_
+#endif

@@ -10,13 +10,12 @@
 
 namespace runtime {
 
-// Input references and objects allocated during execution share one heap.
 struct Input {
   Heap heap;
   Array values;
 };
 
-}  // namespace runtime
+}
 
 enum class IntegerMode { kChecked64, kWrapping32 };
 
@@ -34,4 +33,4 @@ class ExecutionError : public std::runtime_error {
 void Execute(const ir::Program& program, runtime::Input& input,
              std::ostream& output, IntegerMode mode = IntegerMode::kChecked64);
 
-#endif  // HW1_SRC_VM_VM_H_
+#endif

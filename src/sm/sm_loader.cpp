@@ -109,7 +109,7 @@ ir::Instruction DecodeSimple(std::string_view opcode) {
   throw std::runtime_error("unsupported opcode: " + std::string(opcode));
 }
 
-}  // namespace
+}
 
 SmProgram LoadSm(const nlohmann::json& code) {
   if (!code.is_array()) {

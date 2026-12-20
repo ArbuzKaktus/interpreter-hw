@@ -59,7 +59,7 @@ void RunSm(const SmProgram& program, runtime::Input& input) {
 
 enum ExitCodes { SUCCESS, FAIL };
 
-}  // namespace
+}
 
 int main(int argc, char* argv[]) {
   try {
@@ -168,7 +168,6 @@ int main(int argc, char* argv[]) {
         RunSm(program, input);
       }
     } else {
-      // Compile first: the whole AST is validated before execution.
       const auto program = CompileAst(ast, AstTarget::kInterpreter, use_int32);
       if (dump_ir) {
         ir::Dump(program, std::cout);

@@ -62,9 +62,9 @@ function(add_interpreter_test name ast input expected)
         COMMAND ${CMAKE_COMMAND}
             -DINTERPRETER=$<TARGET_FILE:interpreter>
             -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${ast}
-            -DINPUT=${input}
+            "-DINPUT=${input}"
             -DMODE=${ARGN}
-            -DEXPECTED=${expected}
+            "-DEXPECTED=${expected}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_case.cmake)
 endfunction()
 
@@ -130,6 +130,18 @@ add_interpreter_test(
     sm/read.json
     "{Box([\"x,y\", -7]), {}, []}"
     "{Box ([\"x,y\", -7]), {}, []}\\n"
+)
+add_interpreter_test(
+    sm_mixed_array_input
+    sm/read.json
+    "[-2; [3, \"a; b\"]; plain text]"
+    "[-2, [3, \"a; b\"], \"plain text\"]\\n"
+)
+add_interpreter_test(
+    ast_mixed_list_input
+    structured_input.json
+    "{1; [plain  text  , 2; 3], Leaf}, 4"
+    "[{1, [\"plain  text\", 2, 3], Leaf}, 4]\\n"
 )
 add_interpreter_test(
     sm_overflow_branch
@@ -418,6 +430,15 @@ add_interpreter_failure_test(
     structured_input.json
     "[1, 2}, 3"
     "unexpected token in --input"
+)
+add_interpreter_failure_test(
+    sm_invalid_array_number sm/read.json "[12abc]" "unexpected token in --input"
+)
+add_interpreter_failure_test(
+    sm_invalid_array_string sm/read.json "[\"bad]" "invalid string in --input"
+)
+add_interpreter_failure_test(
+    sm_invalid_array_sexp sm/read.json "[Upper case]" "unexpected token in --input"
 )
 add_interpreter_failure_test(
     sm_trailing_input_comma

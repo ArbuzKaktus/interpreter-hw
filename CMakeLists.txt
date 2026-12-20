@@ -135,6 +135,7 @@ add_interpreter_test(
     "1\\n1\\n1\\n0\\n0\\n"
 )
 add_interpreter_test(ast_pattern_fallback pattern_fallback.json "" "4\\n")
+add_interpreter_test(ast_array_pattern_string array_pattern_string.json "" "1\\n")
 add_interpreter_test(
     sm_playground_patterns
     sm/playground_patterns.json
@@ -147,13 +148,19 @@ add_interpreter_test(
     ""
     "9\\n"
 )
-add_test(
-    NAME sm_pattern_roundtrip
-    COMMAND ${CMAKE_COMMAND}
-        -DINTERPRETER=$<TARGET_FILE:interpreter>
-        -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/patterns.json
-        -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_patterns.json
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/pattern_roundtrip.cmake)
+function(add_pattern_roundtrip name ast)
+    add_test(
+        NAME ${name}
+        COMMAND ${CMAKE_COMMAND}
+            -DINTERPRETER=$<TARGET_FILE:interpreter>
+            -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${ast}.json
+            -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_${ast}.json
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/pattern_roundtrip.cmake)
+endfunction()
+
+add_pattern_roundtrip(sm_pattern_roundtrip patterns)
+add_pattern_roundtrip(sm_pattern_fallback_roundtrip pattern_fallback)
+add_pattern_roundtrip(sm_array_pattern_string_roundtrip array_pattern_string)
 add_interpreter_test(
     sm_sexp
     sm/sexp.json

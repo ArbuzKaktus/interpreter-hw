@@ -218,7 +218,7 @@ class Compiler {
         test({Kind::kTag, RequireString(pattern.at("sexp"), "sexp"),
               children.size()});
       } else {
-        if (target_ == AstTarget::kInterpreter) test({Kind::kArray, {}});
+        test({Kind::kArray, {}});
         LoadPatternValue(path);
         Emit(ir::Length{});
         Emit(ir::Push{static_cast<std::int64_t>(children.size())});

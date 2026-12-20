@@ -179,6 +179,13 @@ add_interpreter_test(ast_string_concat string_concat.json "" "\"n=-12!\"\\n")
 add_interpreter_test(sm_string_concat sm/string_concat.json "" "\"3/10\"\\n\"3/\"\\n")
 add_interpreter_test(sm_string_alias sm/string_alias.json "" "90\\n90\\n3\\n")
 add_interpreter_test(ast_sexp sexp.json "" "Node (1, Leaf)\\n{2}\\n")
+add_test(
+    NAME empty_list_pattern
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/empty_list_pattern.l0
+        -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_empty_list_pattern.json
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/pattern_roundtrip.cmake)
 add_interpreter_test(ast_patterns patterns.json "" "5\\n10\\n7\\n8\\n")
 add_interpreter_test(
     ast_structural_comparison

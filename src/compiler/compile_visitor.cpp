@@ -357,16 +357,16 @@ void CompileVisitor::Visit(SequencePattern& node) {
 
 void CompileVisitor::VisitListElement(const std::vector<PatternPtr>& elements,
                                       std::size_t position) {
+  if (position == elements.size()) {
+    Test({ir::PatternKind::kTag, "nil", 0});
+    return;
+  }
   Test({ir::PatternKind::kTag, "cons", 2});
   path_.push_back(0);
   elements[position]->accept(*this);
   path_.pop_back();
   path_.push_back(1);
-  if (position + 1 == elements.size()) {
-    Test({ir::PatternKind::kTag, "nil", 0});
-  } else {
-    VisitListElement(elements, position + 1);
-  }
+  VisitListElement(elements, position + 1);
   path_.pop_back();
 }
 

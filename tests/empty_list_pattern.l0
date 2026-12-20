@@ -1,0 +1,9 @@
+{
+  switch ({}) {
+    case {} -> write(1)
+  }
+  switch ({{}, 2}) {
+    case {} -> write(0)
+  | case {{}, x} -> write(x)
+  }
+}

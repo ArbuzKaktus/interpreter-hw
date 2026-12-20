@@ -76,6 +76,18 @@ class Writer {
   void operator()(const ir::Scope&) const { result_.push_back("SCOPE"); }
   void operator()(const ir::Enter&) const { result_.push_back("ENTER"); }
   void operator()(const ir::Leave&) const { result_.push_back("LEAVE"); }
+  void operator()(const ir::Function&) const {
+    throw std::runtime_error("SM does not support functions");
+  }
+  void operator()(const ir::Call&) const {
+    throw std::runtime_error("SM does not support function calls");
+  }
+  void operator()(const ir::SetResult&) const {
+    throw std::runtime_error("SM does not support return");
+  }
+  void operator()(const ir::Return&) const {
+    throw std::runtime_error("SM does not support return");
+  }
   void operator()(const ir::MatchFailure&) const { result_.push_back("MF"); }
   void operator()(const ir::Dup&) const { result_.push_back("DUP"); }
   void operator()(const ir::Drop&) const { result_.push_back("DROP"); }

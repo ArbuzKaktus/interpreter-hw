@@ -68,6 +68,17 @@ struct SetElem {};
 struct Scope {};
 struct Enter {};
 struct Leave {};
+struct Function {
+  std::string name;
+  std::vector<std::string> parameters;
+  std::size_t entry;
+};
+struct Call {
+  std::string name;
+  std::size_t arity;
+};
+struct SetResult {};
+struct Return {};
 struct MatchFailure {};
 struct Dup {};
 struct Drop {};
@@ -93,7 +104,8 @@ struct Branch {
 using Instruction =
     std::variant<Push, Load, Store, Read, ReadStack, Write, Binary, ToBool,
                  Jump, Branch, Array, String, Length, Elem, SetElem, Sexp,
-                 Scope, Enter, Leave, MatchFailure, PatternTest, Dup, Drop>;
+                 Scope, Enter, Leave, Function, Call, SetResult, Return,
+                 MatchFailure, PatternTest, Dup, Drop>;
 using Program = std::vector<Instruction>;
 
 void Dump(const Program& program, std::ostream& output);

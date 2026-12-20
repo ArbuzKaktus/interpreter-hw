@@ -17,7 +17,9 @@ namespace runtime {
 struct Reference {
   std::size_t index;
 };
-using Value = std::variant<std::int64_t, Reference>;
+// The IR program owns function definitions throughout execution.
+using Function = const ir::Function*;
+using Value = std::variant<std::int64_t, Reference, Function>;
 using Array = std::vector<Value>;
 struct Sexp {
   std::string tag;

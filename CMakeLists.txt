@@ -62,6 +62,7 @@ add_interpreter_test(
     "10\\n4\\n21\\n2\\n1\\n1\\n0\\n1\\n1\\n1\\n0\\n1\\n1\\n"
 )
 add_interpreter_test(control_flow control_flow.json 3 "111\\n3\\n2\\n1\\n6\\n")
+add_interpreter_test(ast_functions functions.json "" "13\\n0\\n")
 add_interpreter_test(compound_assignment compound.json "" "7\\n")
 add_interpreter_test(
     sm_playground_export

@@ -1,0 +1,9 @@
+{
+  var x = 10;
+  fun outer(x) {
+    fun step() { x += 1; return x }
+    return [x, step() + step(), x]
+  }
+  write(outer(2));
+  write(x)
+}

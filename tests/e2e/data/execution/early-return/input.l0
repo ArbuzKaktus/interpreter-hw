@@ -1,0 +1,11 @@
+{
+  fun first(xs) {
+    switch (xs) {
+      case h : t -> return h
+    | case {} -> return
+    }
+    write(99)
+  }
+  write(first({8, 9}));
+  write(first({}))
+}

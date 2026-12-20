@@ -25,6 +25,7 @@ target_include_directories(interpreter_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
 target_compile_options(interpreter_ir PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(interpreter
+    src/compiler/arm64.cpp
     src/cli/main.cpp
     src/cli/input.cpp
     src/compiler/ast_compiler.cpp
@@ -44,6 +45,14 @@ add_test(
         -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/sample.json
         -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_sample.json
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/compiler_roundtrip.cmake)
+
+add_test(
+    NAME sm_to_arm64
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -DHOST=${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_HOST_SYSTEM_PROCESSOR}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/arm64.cmake)
 
 function(add_interpreter_test name ast input expected)
     add_test(

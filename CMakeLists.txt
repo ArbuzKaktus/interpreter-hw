@@ -95,6 +95,11 @@ add_test(
         -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/source.l0
         -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_source.json
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/compiler_roundtrip.cmake)
+add_test(
+    NAME function_slots_roundtrip
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/function_slots_roundtrip.cmake)
 add_interpreter_test(
     sm_playground_export
     sm/control_flow.json

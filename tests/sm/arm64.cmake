@@ -46,18 +46,12 @@ check_program([=[
   [{"CONST":2},{"CONST":3},{"BINOP":"<"},"WRITE"]
 ]=] "cset w8, lt" 0 "1\n")
 
-check_program([=[
-  [{"CONST":3},{"ST":"g"},{"CONST":100},{"CONST":7},{"CONST":2},
-   {"OPEN_FRAME":{"locals":2,"parameters":2}},
-   {"LD":{"parameter":0}},{"LD":{"parameter":1}},{"BINOP":"-"},{"ST":{"local":1}},
-   {"LD":"g"},{"ST":{"parameter":0}},{"LD":{"parameter":0}},{"LD":{"local":1}},
-   {"BINOP":"+"},{"ST":{"local":0}},{"LD":{"local":0}},"WRITE",
-   {"LD":{"parameter":1}},"WRITE",{"LD":"g"},"WRITE","WRITE"]
-]=] [=[LD .*"parameter"]=] 0 "8\n2\n3\n100\n")
+file(READ "${CMAKE_CURRENT_LIST_DIR}/open_frame.json" frame)
+check_program("${frame}" [=[LD .*"parameter"]=] 0 "5\n11\n100\n42\n")
 
 check_program([=[
-  [{"OPEN_FRAME":{"locals":1,"parameters":0}},{"CONST":40},{"ST":{"local":0}},
-   {"LD":{"local":0}},{"OPEN_FRAME":{"locals":0,"parameters":1}},
+  [{"OPEN_FRAME":{"locals":2,"parameters":0}},{"CONST":40},{"ST":{"local":1}},
+   {"LD":{"local":1}},{"OPEN_FRAME":{"locals":0,"parameters":1}},
    {"LD":{"parameter":0}},{"CONST":2},{"BINOP":"+"},{"ST":{"parameter":0}}]
 ]=] [=[ST .*"local"]=] 42 "")
 
@@ -89,3 +83,8 @@ check_error([=[[{"OPEN_FRAME":{"locals":1021,"parameters":0}}]]=] "0: .*4080 byt
 check_error([=[
   [{"JMP":"skip"},{"OPEN_FRAME":{"locals":1,"parameters":0}},{"LABEL":"skip"}]
 ]=] "1: .*straight-line")
+check_error([=[
+  [{"JMP":"end"},{"LABEL":"f"},{"OPEN_FRAME":{"locals":0,"parameters":0}},
+   "RETURN",{"LABEL":"end"},{"FUNCTION":{"name":"f","parameters":[],"entry":"f"}}]
+]=] "5: unsupported.*FUNCTION")
+check_error([=[[{"CALL":{"name":"f","arity":0}}]]=] "0: unsupported.*CALL")

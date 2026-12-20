@@ -108,6 +108,10 @@ void CompileVisitor::Visit(BinaryExpr& node) {
 void CompileVisitor::CompileCall(CallExpr& call) {
   const auto* target = dynamic_cast<IdentifierExpr*>(call.callee.get());
   if (!target) throw std::runtime_error("expected function name");
+  if (target_ == AstTarget::kStackMachine &&
+      Resolve(target->name).location != ir::Location::Global) {
+    throw std::runtime_error("not a function: " + target->name);
+  }
   for (const auto& argument : call.arguments) argument->accept(*this);
   Emit(ir::Call{target->name, call.arguments.size()});
 }
@@ -308,6 +312,7 @@ void CompileVisitor::CompileFunction(FunctionDecl& function) {
   Emit(ir::Return{});
   Patch<ir::Jump>(skip);
   Emit(ir::Function{function.name, function.parameters, entry});
+  if (frame_) frame_->variables.push_back({function.name});
 }
 
 void CompileVisitor::Visit(ScopeStmt& node) { CompileRootScope(node, false); }

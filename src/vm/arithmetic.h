@@ -13,7 +13,6 @@ inline std::int64_t Wrap32(std::int64_t value) {
   return static_cast<std::int32_t>(value);
 }
 
-// Integer arithmetic with overflow checks or 32-bit wrapping.
 inline std::int64_t Apply(ir::BinaryOp op, std::int64_t left,
                           std::int64_t right, IntegerMode mode) {
   using Op = ir::BinaryOp;
@@ -67,8 +66,6 @@ inline std::int64_t Apply(ir::BinaryOp op, std::int64_t left,
   throw std::runtime_error("integer overflow");
 }
 
-// Full binary-operator semantics: string concatenation for `+` and
-// structural comparison for the relational operators.
 inline Value BinaryResult(ir::BinaryOp op, const Value& left,
                           const Value& right, Heap& heap, IntegerMode mode) {
   if (op == ir::BinaryOp::kAdd) {

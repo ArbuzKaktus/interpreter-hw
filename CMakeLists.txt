@@ -3,7 +3,6 @@ project(ast_interpreter LANGUAGES CXX)
 
 include(FetchContent)
 
-# Show dependency download progress instead of silently waiting for GitHub.
 set(FETCHCONTENT_QUIET OFF)
 
 FetchContent_Declare(

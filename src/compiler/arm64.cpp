@@ -43,7 +43,6 @@ class Emitter {
     } else if (const auto* op = std::get_if<ir::Jump>(&instruction)) {
       body_ << "  b L" << op->target << " // JMP\n";
     } else if (const auto* op = std::get_if<ir::Branch>(&instruction)) {
-      // JZ takes the branch on zero, JNZ on a nonzero value.
       Pop("w8");
       body_ << "  cmp w8, #0\n  b." << (op->when_true ? "ne" : "eq") << " L"
             << op->target << '\n';

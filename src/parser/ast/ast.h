@@ -8,10 +8,6 @@
 #include <utility>
 #include <variant>
 
-// ============================================================
-// Base interfaces
-// ============================================================
-
 struct Expression {
     virtual void accept(NodeVisitor& visitor) = 0;
     virtual ~Expression() = default;
@@ -28,20 +24,11 @@ struct Pattern {
 };
 
 
-// ============================================================
-// Aliases
-// ============================================================
-
 using ExprPtr = std::unique_ptr<Expression>;
 using StmtPtr = std::unique_ptr<Statement>;
 using PatternPtr = std::unique_ptr<Pattern>;
 
 
-// ============================================================
-// Expressions
-// ============================================================
-
-// IDENT
 struct IdentifierExpr final : Expression {
     std::string name;
 
@@ -54,7 +41,6 @@ struct IdentifierExpr final : Expression {
 };
 
 
-// CONST | STRING | CHAR
 struct LiteralExpr final : Expression {
     enum class Kind {
         Number,
@@ -75,7 +61,6 @@ struct LiteralExpr final : Expression {
 };
 
 
-// expr BINOP expr
 struct BinaryExpr final : Expression {
     ExprPtr left;
     std::string op;
@@ -96,7 +81,6 @@ struct BinaryExpr final : Expression {
 };
 
 
-// IDENT(expr, ...)
 struct CallExpr final : Expression {
     ExprPtr callee;
     std::vector<ExprPtr> arguments;
@@ -114,7 +98,6 @@ struct CallExpr final : Expression {
 };
 
 
-// expr[expr]
 struct IndexExpr final : Expression {
     ExprPtr object;
     ExprPtr index;
@@ -129,7 +112,6 @@ struct IndexExpr final : Expression {
 };
 
 
-// expr.length
 struct LengthExpr final : Expression {
     ExprPtr object;
 
@@ -142,7 +124,6 @@ struct LengthExpr final : Expression {
 };
 
 
-// [expr, ...]
 struct ListExpr final : Expression {
     std::vector<ExprPtr> elements;
 
@@ -155,7 +136,6 @@ struct ListExpr final : Expression {
 };
 
 
-// {expr, ...}
 struct MapExpr final : Expression {
     std::vector<ExprPtr> elements;
 
@@ -168,7 +148,6 @@ struct MapExpr final : Expression {
 };
 
 
-// UIDENT(expr, ...)
 struct ConstructorExpr final : Expression {
     std::string name;
     std::vector<ExprPtr> arguments;
@@ -186,11 +165,6 @@ struct ConstructorExpr final : Expression {
 };
 
 
-// ============================================================
-// Statements
-// ============================================================
-
-// { stmt+ }
 struct BlockStmt final : Statement {
     std::vector<StmtPtr> statements;
 
@@ -203,7 +177,6 @@ struct BlockStmt final : Statement {
 };
 
 
-// read(IDENT)
 struct ReadStmt final : Statement {
     std::string identifier;
 
@@ -216,7 +189,6 @@ struct ReadStmt final : Statement {
 };
 
 
-// write(expr)
 struct WriteStmt final : Statement {
     ExprPtr expression;
 
@@ -229,7 +201,6 @@ struct WriteStmt final : Statement {
 };
 
 
-// Function call as statement
 struct ExprStmt final : Statement {
     ExprPtr expression;
 
@@ -242,8 +213,6 @@ struct ExprStmt final : Statement {
 };
 
 
-// target = expr
-// target BINOP = expr
 struct AssignStmt final : Statement {
     ExprPtr target;
     std::string op;
@@ -264,7 +233,6 @@ struct AssignStmt final : Statement {
 };
 
 
-// primary "[" expr "]" = expr
 struct SetElemStmt final : Statement {
     ExprPtr object;
     ExprPtr index;
@@ -285,7 +253,6 @@ struct SetElemStmt final : Statement {
 };
 
 
-// while (expr) stmt
 struct WhileStmt final : Statement {
     ExprPtr condition;
     StmtPtr body;
@@ -300,7 +267,6 @@ struct WhileStmt final : Statement {
 };
 
 
-// do stmt while (expr)
 struct DoWhileStmt final : Statement {
     StmtPtr body;
     ExprPtr condition;
@@ -315,7 +281,6 @@ struct DoWhileStmt final : Statement {
 };
 
 
-// for (stmt; expr; stmt) stmt
 struct ForStmt final : Statement {
     StmtPtr initialization;
     ExprPtr condition;
@@ -339,7 +304,6 @@ struct ForStmt final : Statement {
 };
 
 
-// if (expr) stmt else stmt
 struct IfStmt final : Statement {
     ExprPtr condition;
     StmtPtr then_branch;
@@ -360,7 +324,6 @@ struct IfStmt final : Statement {
 };
 
 
-// skip
 struct SkipStmt final : Statement {
     void accept(NodeVisitor& v) override {
         v.Visit(*this);
@@ -368,7 +331,6 @@ struct SkipStmt final : Statement {
 };
 
 
-// return expr?
 struct ReturnStmt final : Statement {
     ExprPtr value;
 
@@ -380,10 +342,6 @@ struct ReturnStmt final : Statement {
     }
 };
 
-
-// ============================================================
-// Declarations
-// ============================================================
 
 struct VarDecl {
     std::string name;
@@ -411,11 +369,6 @@ struct FunctionDecl {
 };
 
 
-// ============================================================
-// Scope
-// ============================================================
-
-// { decls? stmt+ }
 struct ScopeStmt final : Statement {
     std::vector<std::variant<VarDecl, FunctionDecl>> declarations;
     std::vector<StmtPtr> statements;
@@ -436,11 +389,6 @@ inline FunctionDecl::FunctionDecl(
     , body(std::move(body)) {}
 
 
-// ============================================================
-// Patterns
-// ============================================================
-
-// _
 struct WildcardPattern final : Pattern {
     void accept(NodeVisitor& v) override {
         v.Visit(*this);
@@ -448,7 +396,6 @@ struct WildcardPattern final : Pattern {
 };
 
 
-// IDENT
 struct NamePattern final : Pattern {
     std::string name;
 
@@ -461,7 +408,6 @@ struct NamePattern final : Pattern {
 };
 
 
-// STRING | CHAR
 struct LiteralPattern final : Pattern {
     std::string value;
 
@@ -474,7 +420,6 @@ struct LiteralPattern final : Pattern {
 };
 
 
-// IDENT @ pattern
 struct AsPattern final : Pattern {
     std::string name;
     PatternPtr pattern;
@@ -489,9 +434,6 @@ struct AsPattern final : Pattern {
 };
 
 
-// [pattern, ...]
-// (pattern, ...)
-// {pattern, ...}
 struct SequencePattern final : Pattern {
     enum class Kind {
         Array,
@@ -515,7 +457,6 @@ struct SequencePattern final : Pattern {
 };
 
 
-// UIDENT(pattern, ...)
 struct ConstructorPattern final : Pattern {
     std::string name;
     std::vector<PatternPtr> arguments;
@@ -533,7 +474,6 @@ struct ConstructorPattern final : Pattern {
 };
 
 
-// #array | #int | #string | #sexp
 struct TypePattern final : Pattern {
     std::string type;
 
@@ -546,7 +486,6 @@ struct TypePattern final : Pattern {
 };
 
 
-// pattern : pattern
 struct NestedPattern final : Pattern {
     PatternPtr left;
     PatternPtr right;
@@ -561,10 +500,6 @@ struct NestedPattern final : Pattern {
 };
 
 
-// ============================================================
-// Switch
-// ============================================================
-
 struct SwitchBranch {
     PatternPtr pattern;
     std::vector<StmtPtr> statements;
@@ -578,7 +513,6 @@ struct SwitchBranch {
 };
 
 
-// switch (expr) { branches }
 struct SwitchStmt final : Statement {
     ExprPtr expression;
     std::vector<SwitchBranch> branches;

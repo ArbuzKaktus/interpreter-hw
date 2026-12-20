@@ -26,10 +26,6 @@ class InterpreterVisitor final : public NodeVisitor {
 
   void Run(const StmtPtr& program) { program->accept(*this); }
 
-  // ============================================================
-  // Expressions
-  // ============================================================
-
   void Visit(IdentifierExpr& node) override {
     if (const auto* value = Lookup(node.name)) {
       Push(*value);
@@ -62,8 +58,6 @@ class InterpreterVisitor final : public NodeVisitor {
     const auto op = ir::FindBinaryOp(node.op);
     if (!op) throw std::runtime_error("unknown binary operator: " + node.op);
     if (*op == ir::BinaryOp::kAnd || *op == ir::BinaryOp::kOr) {
-      // Lazy like the compiled form: the right operand is skipped when the
-      // result is already known, and the outcome is strictly 0 or 1.
       bool result;
       if (*op == ir::BinaryOp::kAnd) {
         result = runtime::Integer(Eval(*node.left)) != 0 &&
@@ -111,10 +105,6 @@ class InterpreterVisitor final : public NodeVisitor {
     Push(heap_.Allocate(
         runtime::Sexp{node.name, PopElements(node.arguments.size())}));
   }
-
-  // ============================================================
-  // Statements
-  // ============================================================
 
   void Visit(BlockStmt& node) override {
     for (const auto& statement : node.statements) statement->accept(*this);
@@ -250,10 +240,6 @@ class InterpreterVisitor final : public NodeVisitor {
     }
   }
 
-  // ============================================================
-  // Patterns (matching walks the tree directly)
-  // ============================================================
-
   void Visit(WildcardPattern&) override {}
   void Visit(NamePattern&) override {}
   void Visit(LiteralPattern&) override {}
@@ -340,7 +326,6 @@ class InterpreterVisitor final : public NodeVisitor {
     scopes_.back()[declaration.name] = &functions_.back().info;
   }
 
-  // `keep_result` pushes the call result for expression-position calls.
   void Call(CallExpr& call, bool keep_result) {
     const auto* target = dynamic_cast<IdentifierExpr*>(call.callee.get());
     if (!target) throw std::runtime_error("expected function name");
@@ -372,9 +357,6 @@ class InterpreterVisitor final : public NodeVisitor {
   void AssignElement(IndexExpr& target, const std::string& op,
                      Expression& value) {
     const bool compound = op != "=";
-    // The destination expression is evaluated twice, exactly like the
-    // compiled form: once for the statement operands and once inside the
-    // updated value.
     const auto object = Eval(*target.object);
     const auto index = runtime::Integer(Eval(*target.index));
     if (!compound) {
@@ -437,7 +419,6 @@ class InterpreterVisitor final : public NodeVisitor {
         }
         return true;
       }
-      // A list pattern {e0, ..., ek} walks a cons chain.
       auto current = value;
       for (std::size_t i = 0; i < node->elements.size(); ++i) {
         if (!heap_.Matches(current, {ir::PatternKind::kTag, "cons", 2})) {

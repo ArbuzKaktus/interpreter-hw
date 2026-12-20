@@ -43,10 +43,6 @@ ir::BinaryOp CompileVisitor::ParseOperator(const std::string& symbol,
                            symbol);
 }
 
-// ============================================================
-// Expressions
-// ============================================================
-
 void CompileVisitor::Visit(IdentifierExpr& node) { Emit(ir::Load{node.name}); }
 
 void CompileVisitor::Visit(LiteralExpr& node) {
@@ -125,10 +121,6 @@ void CompileVisitor::Visit(ConstructorExpr& node) {
   Emit(ir::Sexp{node.name, node.arguments.size()});
 }
 
-// ============================================================
-// Statements
-// ============================================================
-
 void CompileVisitor::Visit(BlockStmt& node) {
   for (const auto& statement : node.statements) statement->accept(*this);
 }
@@ -198,7 +190,6 @@ void CompileVisitor::Visit(DoWhileStmt& node) {
 
 void CompileVisitor::Visit(ForStmt& node) {
   node.initialization->accept(*this);
-  // The loop condition runs after the body, like seq(init, while(...)).
   if (target_ == AstTarget::kStackMachine) {
     const auto condition = Emit(ir::Jump{0});
     const auto loop_body = program_.size();
@@ -292,10 +283,6 @@ void CompileVisitor::CompileRootScope(ScopeStmt& scope, bool top_level) {
   if (local) Emit(ir::Leave{});
 }
 
-// ============================================================
-// Patterns
-// ============================================================
-
 void CompileVisitor::LoadPathValue(const Path& path) {
   Emit(ir::Load{"_"});
   for (const auto index : path) {
@@ -368,8 +355,6 @@ void CompileVisitor::Visit(SequencePattern& node) {
   }
 }
 
-// A list pattern {e0, ..., ek} matches a cons chain exactly like the JSON
-// form: nested Tag("cons", 2) tests ending with Tag("nil", 0).
 void CompileVisitor::VisitListElement(const std::vector<PatternPtr>& elements,
                                       std::size_t position) {
   Test({ir::PatternKind::kTag, "cons", 2});
@@ -414,10 +399,6 @@ void CompileVisitor::Visit(NestedPattern& node) {
   node.right->accept(*this);
   path_.pop_back();
 }
-
-// ============================================================
-// Switch
-// ============================================================
 
 void CompileVisitor::Visit(SwitchStmt& node) {
   if (node.branches.empty()) {

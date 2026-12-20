@@ -5,8 +5,6 @@
 #include <stdexcept>
 #include <string>
 
-// Shared decoding of raw literal lexemes produced by the lexer, the parser
-// and the JSON AST loader.
 inline std::string DecodeString(const std::string& token) {
   return token.substr(1, token.size() - 2);
 }

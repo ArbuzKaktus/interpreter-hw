@@ -169,7 +169,6 @@ PatternPtr LoadPattern(const json& pattern) {
   throw std::runtime_error("unknown pattern type");
 }
 
-// Flattens a "skip" / seq tree into a list of statements.
 std::vector<StmtPtr> LoadSequence(const json& statement) {
   if (statement.is_string() && statement == "skip") return {};
   RequireFields(statement, 1, "statement");

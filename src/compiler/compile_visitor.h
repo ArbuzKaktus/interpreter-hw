@@ -11,16 +11,11 @@
 
 enum class AstTarget { kInterpreter, kStackMachine };
 
-// Generates the stack-machine IR from the AST object tree. The IR layout is
-// identical to the one produced by the previous JSON-based compiler, so SM
-// output and diagnostics do not change.
 class CompileVisitor final : public NodeVisitor {
  public:
   CompileVisitor(AstTarget target, bool check_int32)
       : target_(target), check_int32_(check_int32) {}
 
-  // `top_level` keeps the root scope variables in the global store for
-  // assembly output, mirroring the playground.
   ir::Program Compile(Statement& program, bool top_level);
 
   void Visit(IdentifierExpr& node) override;

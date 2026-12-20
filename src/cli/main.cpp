@@ -8,6 +8,7 @@
 
 #include "cli/input.h"
 #include "compiler/ast_compiler.h"
+#include "parser/source.h"
 #include "sm/sm_loader.h"
 #include "sm/sm_writer.h"
 #include "compiler/arm64.h"
@@ -103,7 +104,10 @@ int main(int argc, char* argv[]) {
       }
       source = &file;
     }
-    const auto json = ParseProgram(*source);
+    const bool is_source =
+        program_path.size() >= 3 &&
+        program_path.compare(program_path.size() - 3, 3, ".l0") == 0;
+    const auto json = is_source ? ParseSource(*source) : ParseProgram(*source);
     const bool is_sm = sm || json.is_array();
     if (emit_asm) {
       if (emit_sm || dump_ir) {

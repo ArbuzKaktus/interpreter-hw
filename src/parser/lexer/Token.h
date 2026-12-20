@@ -1,4 +1,7 @@
+#pragma once
+
 #include <string>
+#include <utility>
 
 #include "TokenType.h"
 

@@ -3,7 +3,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -82,7 +81,7 @@ class CompileVisitor final : public NodeVisitor {
   AstTarget target_;
   bool check_int32_;
   ir::Program program_;
-  std::optional<Frame> frame_;
+  Frame* frame_ = nullptr;
   Path path_;
   std::vector<std::size_t>* failures_ = nullptr;
   Bindings* bindings_ = nullptr;

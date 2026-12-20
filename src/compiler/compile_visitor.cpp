@@ -1,6 +1,8 @@
 #include "compiler/compile_visitor.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -9,7 +11,11 @@
 
 ir::Program CompileVisitor::Compile(Statement& program, bool top_level) {
   if (auto* scope = dynamic_cast<ScopeStmt*>(&program)) {
-    // Keep top-level SM variables in the global store for assembly output.
+    // A single enclosing block disappears in the JSON form of the AST.
+    if (top_level && scope->declarations.empty() &&
+        scope->statements.size() == 1) {
+      return Compile(*scope->statements.front(), true);
+    }
     CompileRootScope(*scope, top_level);
     return std::move(program_);
   }
@@ -43,7 +49,20 @@ ir::BinaryOp CompileVisitor::ParseOperator(const std::string& symbol,
                            symbol);
 }
 
-void CompileVisitor::Visit(IdentifierExpr& node) { Emit(ir::Load{node.name}); }
+
+ir::Store CompileVisitor::Resolve(const std::string& name) const {
+  if (frame_) {
+    for (const auto& variable : std::views::reverse(frame_->variables)) {
+      if (variable.name == name) return variable;
+    }
+  }
+  return ir::Store{name};
+}
+
+void CompileVisitor::Visit(IdentifierExpr& node) {
+  const auto [name, location, index] = Resolve(node.name);
+  Emit(ir::Load{name, false, location, index});
+}
 
 void CompileVisitor::Visit(LiteralExpr& node) {
   switch (node.kind) {
@@ -125,7 +144,15 @@ void CompileVisitor::Visit(BlockStmt& node) {
   for (const auto& statement : node.statements) statement->accept(*this);
 }
 
-void CompileVisitor::Visit(ReadStmt& node) { Emit(ir::Read{node.identifier}); }
+void CompileVisitor::Visit(ReadStmt& node) {
+  auto variable = Resolve(node.identifier);
+  if (variable.location == ir::Location::Global) {
+    Emit(ir::Read{node.identifier});
+  } else {
+    Emit(ir::ReadStack{});
+    Emit(std::move(variable));
+  }
+}
 
 void CompileVisitor::Visit(WriteStmt& node) {
   node.expression->accept(*this);
@@ -142,15 +169,17 @@ void CompileVisitor::Visit(ExprStmt& node) {
 void CompileVisitor::Visit(AssignStmt& node) {
   const bool compound = node.op != "=";
   if (auto* target = dynamic_cast<IdentifierExpr*>(node.target.get())) {
+    auto variable = Resolve(target->name);
     if (compound) {
-      Emit(ir::Load{target->name, target_ == AstTarget::kInterpreter});
+      Emit(ir::Load{target->name, target_ == AstTarget::kInterpreter,
+                    variable.location, variable.index});
     }
     node.value->accept(*this);
     if (compound) {
       Emit(ir::Binary{
           ParseOperator(node.op, target_ == AstTarget::kInterpreter)});
     }
-    Emit(ir::Store{target->name});
+    Emit(std::move(variable));
     return;
   }
   if (auto* target = dynamic_cast<IndexExpr*>(node.target.get())) {
@@ -249,15 +278,25 @@ void CompileVisitor::Visit(IfStmt& node) {
 void CompileVisitor::Visit(SkipStmt&) {}
 
 void CompileVisitor::Visit(ReturnStmt& node) {
-  if (!node.value) return;
-  node.value->accept(*this);
-  Emit(ir::SetResult{});
+  if (node.value) {
+    node.value->accept(*this);
+    Emit(ir::SetResult{});
+  }
+  if (target_ == AstTarget::kStackMachine) Emit(ir::Return{});
 }
 
 void CompileVisitor::CompileFunction(FunctionDecl& function) {
   const auto skip = Emit(ir::Jump{0});
-  const auto entry = program_.size();
+  const auto entry = Emit(ir::OpenFrame{0, function.parameters.size()});
+  auto outer = std::move(frame_);
+  frame_.emplace();
+  for (std::size_t i = 0; i < function.parameters.size(); ++i) {
+    frame_->variables.push_back(
+        {function.parameters[i], ir::Location::Parameter, i});
+  }
   function.body->accept(*this);
+  std::get<ir::OpenFrame>(program_[entry]).locals = frame_->locals;
+  frame_ = std::move(outer);
   Emit(ir::Return{});
   Patch<ir::Jump>(skip);
   Emit(ir::Function{function.name, function.parameters, entry});
@@ -266,21 +305,38 @@ void CompileVisitor::CompileFunction(FunctionDecl& function) {
 void CompileVisitor::Visit(ScopeStmt& node) { CompileRootScope(node, false); }
 
 void CompileVisitor::CompileRootScope(ScopeStmt& scope, bool top_level) {
-  const bool local =
-      !scope.declarations.empty() &&
-      !(top_level && target_ == AstTarget::kStackMachine);
-  if (local) Emit(ir::Scope{});
+  const auto start = frame_ ? frame_->variables.size() : 0;
+  const bool scoped =
+      !top_level &&
+      std::ranges::any_of(scope.declarations, [this](const auto& decl) {
+        return !frame_ || std::holds_alternative<FunctionDecl>(decl);
+      });
+  if (scoped) Emit(ir::Scope{});
   for (auto& declaration : scope.declarations) {
     if (const auto* var = std::get_if<VarDecl>(&declaration)) {
+      ir::Store variable{var->name};
+      if (frame_) {
+        variable.location = ir::Location::Local;
+        variable.index = frame_->locals++;
+        frame_->variables.push_back(variable);
+      }
       Emit(ir::Push{0});
-      Emit(ir::Store{var->name});
+      Emit(std::move(variable));
     } else {
       CompileFunction(std::get<FunctionDecl>(declaration));
     }
   }
-  if (local) Emit(ir::Enter{});
+  if (scoped) Emit(ir::Enter{});
+  for (const auto& declaration : scope.declarations) {
+    const auto* var = std::get_if<VarDecl>(&declaration);
+    if (var && var->initializer) {
+      var->initializer->accept(*this);
+      Emit(Resolve(var->name));
+    }
+  }
   for (const auto& statement : scope.statements) statement->accept(*this);
-  if (local) Emit(ir::Leave{});
+  if (scoped) Emit(ir::Leave{});
+  if (frame_) frame_->variables.resize(start);
 }
 
 void CompileVisitor::LoadPathValue(const Path& path) {
@@ -417,12 +473,15 @@ void CompileVisitor::Visit(SwitchStmt& node) {
     path_.clear();
     branch.pattern->accept(*this);
     Emit(ir::Scope{});
+    const auto start = frame_ ? frame_->variables.size() : 0;
     for (const auto& [name, binding_path] : bindings) {
       LoadPathValue(binding_path);
       Emit(ir::Store{name});
+      if (frame_) frame_->variables.push_back({name});
     }
     Emit(ir::Enter{});
     for (const auto& statement : branch.statements) statement->accept(*this);
+    if (frame_) frame_->variables.resize(start);
     Emit(ir::Leave{});
     Emit(ir::Leave{});
     exits.push_back(Emit(ir::Jump{0}));

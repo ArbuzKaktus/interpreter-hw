@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -56,6 +57,12 @@ class CompileVisitor final : public NodeVisitor {
   using Path = std::vector<std::size_t>;
   using Bindings = std::vector<std::pair<std::string, Path>>;
 
+  struct Frame {
+    std::size_t locals = 0;
+    std::vector<ir::Store> variables;
+  };
+
+  ir::Store Resolve(const std::string& name) const;
   std::size_t Emit(ir::Instruction instruction);
   template <typename JumpType>
   void Patch(std::size_t index);
@@ -75,6 +82,7 @@ class CompileVisitor final : public NodeVisitor {
   AstTarget target_;
   bool check_int32_;
   ir::Program program_;
+  std::optional<Frame> frame_;
   // Pattern context: the path to the subvalue under test plus the failure
   // jumps and bindings of the branch being compiled.
   Path path_;

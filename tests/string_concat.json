@@ -1,0 +1,17 @@
+{
+  "seq": {
+    "left": {"assn": {"dst": "s", "src": {"string": "n="}}},
+    "right": {
+      "seq": {
+        "left": {"assn": {"dst": "s", "op": "+", "src": {"const": -12}}},
+        "right": {
+          "write": {
+            "binop": "+",
+            "left": {"var": "s"},
+            "right": {"string": "!"}
+          }
+        }
+      }
+    }
+  }
+}

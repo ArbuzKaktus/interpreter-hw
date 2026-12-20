@@ -7,6 +7,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "vm/value.h"
 
@@ -73,9 +74,8 @@ std::int64_t Apply(ir::BinaryOp op, std::int64_t left, std::int64_t right,
 
 class Machine {
  public:
-  Machine(const std::vector<std::int64_t>& input, std::ostream& output,
-          IntegerMode mode)
-      : input_(input), output_(output), mode_(mode) {}
+  Machine(runtime::Input& input, std::ostream& output, IntegerMode mode)
+      : input_(input.values), output_(output), mode_(mode), heap_(input.heap) {}
 
   void Run(const ir::Program& program) {
     while (pc_ < program.size()) {
@@ -140,18 +140,11 @@ class Machine {
 
   void Step(const ir::Store& op) { Store(op.name, Pop()); }
 
-  std::int64_t ReadInput(const std::string& operation) {
+  runtime::Value ReadInput(const std::string& operation) {
     if (input_position_ == input_.size()) {
       throw std::runtime_error("not enough input values for " + operation);
     }
-    const auto value = input_[input_position_++];
-    if (mode_ == IntegerMode::kWrapping32 &&
-        (value < std::numeric_limits<std::int32_t>::min() ||
-         value > std::numeric_limits<std::int32_t>::max())) {
-      throw std::runtime_error(
-          "input value is outside the signed 32-bit range");
-    }
-    return value;
+    return input_[input_position_++];
   }
 
   void Step(const ir::Read& op) {
@@ -168,6 +161,12 @@ class Machine {
   void Step(const ir::Binary& op) {
     const auto right = Pop();
     const auto left = Pop();
+    if (op.op == ir::BinaryOp::kAdd) {
+      if (const auto result = heap_.TryConcat(left, right)) {
+        stack_.push_back(*result);
+        return;
+      }
+    }
     if (ir::IsComparison(op.op)) {
       const auto order = heap_.Compare(left, right);
       if (!order && op.op != ir::BinaryOp::kEq) {
@@ -260,10 +259,10 @@ class Machine {
 
   void Step(const ir::Drop&) { Pop(); }
 
-  const std::vector<std::int64_t>& input_;
+  const runtime::Array& input_;
   std::ostream& output_;
   IntegerMode mode_;
-  runtime::Heap heap_;
+  runtime::Heap& heap_;
   using Environment = std::map<std::string, runtime::Value>;
   Environment variables_;
   std::vector<Environment> scopes_;
@@ -275,7 +274,7 @@ class Machine {
 
 }  // namespace
 
-void Execute(const ir::Program& program, const std::vector<std::int64_t>& input,
+void Execute(const ir::Program& program, runtime::Input& input,
              std::ostream& output, IntegerMode mode) {
   Machine(input, output, mode).Run(program);
 }

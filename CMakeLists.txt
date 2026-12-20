@@ -25,7 +25,9 @@ target_include_directories(interpreter_ir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
 target_compile_options(interpreter_ir PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(interpreter
+    src/compiler/arm64.cpp
     src/cli/main.cpp
+    src/cli/input.cpp
     src/compiler/ast_compiler.cpp
     src/sm/sm_loader.cpp
     src/sm/sm_writer.cpp)
@@ -42,6 +44,14 @@ add_test(
         -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/sample.json
         -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_sample.json
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/compiler_roundtrip.cmake)
+
+add_test(
+    NAME sm_to_arm64
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -DHOST=${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_HOST_SYSTEM_PROCESSOR}
+        -DCXX=${CMAKE_CXX_COMPILER}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/arm64.cmake)
 
 function(add_interpreter_test name ast input expected)
     add_test(
@@ -62,6 +72,14 @@ add_interpreter_test(
     ""
     "10\\n4\\n21\\n2\\n1\\n1\\n0\\n1\\n1\\n1\\n0\\n1\\n1\\n"
 )
+foreach(program IN ITEMS expressions short_circuit)
+    add_test(
+        NAME sm_${program}_roundtrip
+        COMMAND ${CMAKE_COMMAND}
+            -DINTERPRETER=$<TARGET_FILE:interpreter>
+            -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${program}.json
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/expression_roundtrip.cmake)
+endforeach()
 add_interpreter_test(control_flow control_flow.json 3 "111\\n3\\n2\\n1\\n6\\n")
 add_interpreter_test(compound_assignment compound.json "" "7\\n")
 add_interpreter_test(
@@ -71,6 +89,18 @@ add_interpreter_test(
     "6\\n4\\n2\\n1\\n1\\n"
 )
 add_interpreter_test(sm_reads_in_order sm/read_operands.json "7,2" "5\\n")
+add_interpreter_test(
+    ast_structured_input
+    structured_input.json
+    "[\"a,b\", {4, -2}], Pair (Leaf, {})"
+    "[[\"a,b\", {4, -2}], Pair (Leaf, {})]\\n"
+)
+add_interpreter_test(
+    sm_structured_input
+    sm/read.json
+    "{Box([\"x,y\", -7]), {}, []}"
+    "{Box ([\"x,y\", -7]), {}, []}\\n"
+)
 add_interpreter_test(
     sm_overflow_branch
     sm/overflow_branch.json
@@ -133,6 +163,8 @@ add_interpreter_test(
     ""
     "5\\n2\\n98\\n3\\n"
 )
+add_interpreter_test(ast_string_concat string_concat.json "" "\"n=-12!\"\\n")
+add_interpreter_test(sm_string_concat sm/string_concat.json "" "\"3/10\"\\n\"3/\"\\n")
 add_interpreter_test(sm_string_alias sm/string_alias.json "" "90\\n90\\n3\\n")
 add_interpreter_test(ast_sexp sexp.json "" "Node (1, Leaf)\\n{2}\\n")
 add_interpreter_test(ast_patterns patterns.json "" "5\\n10\\n7\\n8\\n")
@@ -143,6 +175,7 @@ add_interpreter_test(
     "1\\n1\\n1\\n0\\n0\\n"
 )
 add_interpreter_test(ast_pattern_fallback pattern_fallback.json "" "4\\n")
+add_interpreter_test(ast_array_pattern_string array_pattern_string.json "" "1\\n")
 add_interpreter_test(
     sm_playground_patterns
     sm/playground_patterns.json
@@ -155,13 +188,19 @@ add_interpreter_test(
     ""
     "9\\n"
 )
-add_test(
-    NAME sm_pattern_roundtrip
-    COMMAND ${CMAKE_COMMAND}
-        -DINTERPRETER=$<TARGET_FILE:interpreter>
-        -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/patterns.json
-        -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_patterns.json
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/pattern_roundtrip.cmake)
+function(add_pattern_roundtrip name ast)
+    add_test(
+        NAME ${name}
+        COMMAND ${CMAKE_COMMAND}
+            -DINTERPRETER=$<TARGET_FILE:interpreter>
+            -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${ast}.json
+            -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_${ast}.json
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/pattern_roundtrip.cmake)
+endfunction()
+
+add_pattern_roundtrip(sm_pattern_roundtrip patterns)
+add_pattern_roundtrip(sm_pattern_fallback_roundtrip pattern_fallback)
+add_pattern_roundtrip(sm_array_pattern_string_roundtrip array_pattern_string)
 add_interpreter_test(
     sm_sexp
     sm/sexp.json
@@ -284,6 +323,18 @@ add_interpreter_failure_test(
     sm/read.json
     "7,2147483648"
     "input value is outside the signed 32-bit range"
+)
+add_interpreter_failure_test(
+    sm_nested_input_out_of_range
+    sm/read.json
+    "1, [{Box(2147483648)}]"
+    "input value is outside the signed 32-bit range"
+)
+add_interpreter_failure_test(
+    ast_invalid_nested_input
+    structured_input.json
+    "[1, 2}, 3"
+    "unexpected token in --input"
 )
 add_interpreter_failure_test(
     sm_trailing_input_comma

@@ -112,8 +112,7 @@ class Compiler {
       }
       const auto op = ParseOperator(symbol, false);
       CompileExpression(expression.at("left"));
-      if (target_ == AstTarget::kInterpreter &&
-          (op == ir::BinaryOp::kAnd || op == ir::BinaryOp::kOr)) {
+      if (op == ir::BinaryOp::kAnd || op == ir::BinaryOp::kOr) {
         const bool short_circuit_value = op == ir::BinaryOp::kOr;
         const auto branch = Emit(ir::Branch{0, short_circuit_value});
         CompileExpression(expression.at("right"));
@@ -227,7 +226,7 @@ class Compiler {
         test({Kind::kTag, RequireString(pattern.at("sexp"), "sexp"),
               children.size()});
       } else {
-        if (target_ == AstTarget::kInterpreter) test({Kind::kArray, {}});
+        test({Kind::kArray, {}});
         LoadPatternValue(path);
         Emit(ir::Length{});
         Emit(ir::Push{static_cast<std::int64_t>(children.size())});

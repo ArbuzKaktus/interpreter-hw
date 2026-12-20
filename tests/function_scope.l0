@@ -1,0 +1,30 @@
+{
+  {
+    var x = 4;
+    fun step() {
+      serial += 10;
+      return serial;
+    }
+    fun outer(x, initial) {
+      var y = initial;
+      fun sum(n) {
+        if (n == 0) return update();
+        return n + sum(n - 1);
+      }
+      fun update() {
+        x += 1;
+        y += 2;
+        read(z);
+        return x + y + z;
+      }
+      switch (30) {
+        case z ->
+          write(sum(2));
+          write([x, y, z]);
+      }
+    }
+    y = 6;
+    outer(step(), step());
+    write([x, y, z]);
+  }
+}

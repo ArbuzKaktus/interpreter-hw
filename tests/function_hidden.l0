@@ -1,0 +1,15 @@
+{
+  fun outer(p) {
+    var local = 2;
+    fun probe() {
+      if (which == 1) return p;
+      if (which == 2) return local;
+      return matched;
+    }
+    switch (3) {
+      case matched -> write(probe());
+    }
+  }
+  read(which);
+  outer(1);
+}

@@ -66,6 +66,7 @@ int main(int argc, char* argv[]) {
     std::string program_path;
     bool sm = false;
     bool ast_int32 = false;
+    bool dynamic_scope = false;
     bool dump_ir = false;
     bool emit_sm = false;
     bool emit_asm = false;
@@ -74,9 +75,13 @@ int main(int argc, char* argv[]) {
     for (int index = 1; index < argc; ++index) {
       const std::string_view argument = argv[index];
       if (argument == "--help") {
-        std::cout << "Usage: interpreter [program.json] [--sm] [--int32] "
-                     "[--input 1,2,3] [--dump-ir | --emit-sm | --emit-json]\n";
-        std::cout << "       interpreter [program.json] [--sm] --emit-asm\n";
+        std::cout << "Usage: interpreter [program.l0 | program.json] [--sm] "
+                     "[--int32] [--input 1,2,3]\n"
+                     "       [--dynamic-scope | --dump-ir | --emit-sm | "
+                     "--emit-json | --emit-asm]\n"
+                     "  --dynamic-scope  Legacy AST execution only. Expose caller "
+                     "variables\n"
+                     "                   and continue after return.\n";
         return ExitCodes::SUCCESS;
       }
       if (argument == "--dump-ir") {
@@ -91,6 +96,8 @@ int main(int argc, char* argv[]) {
         sm = true;
       } else if (argument == "--int32") {
         ast_int32 = true;
+      } else if (argument == "--dynamic-scope") {
+        dynamic_scope = true;
       } else if (argument == "--input") {
         if (++index == argc) {
           throw std::runtime_error("--input requires values");
@@ -123,6 +130,10 @@ int main(int argc, char* argv[]) {
       if (!json.is_array()) ast = LoadProgram(json);
     }
     const bool is_sm = sm || (!is_source && json.is_array());
+    if (dynamic_scope &&
+        (is_sm || dump_ir || emit_sm || emit_json || emit_asm)) {
+      throw std::runtime_error("--dynamic-scope requires AST execution");
+    }
     if (emit_asm) {
       if (emit_sm || dump_ir || emit_json) {
         throw std::runtime_error(
@@ -164,7 +175,8 @@ int main(int argc, char* argv[]) {
       } else {
         ExecuteAst(ast, input, std::cout,
                    use_int32 ? IntegerMode::kWrapping32
-                             : IntegerMode::kChecked64);
+                             : IntegerMode::kChecked64,
+                   dynamic_scope);
       }
     }
   } catch (const std::exception& error) {

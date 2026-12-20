@@ -1,5 +1,6 @@
 #include "compiler/arm64.h"
 
+#include <concepts>
 #include <cstdint>
 #include <map>
 #include <nlohmann/json.hpp>
@@ -24,20 +25,17 @@ class Emitter {
       body_ << "  movz w8, #" << (bits & 0xffff) << '\n';
       if (bits >> 16) body_ << "  movk w8, #" << (bits >> 16) << ", lsl #16\n";
       Push();
+    } else if (const auto* op = std::get_if<ir::OpenFrame>(&instruction)) {
+      OpenFrame(*op);
     } else if (const auto* op = std::get_if<ir::Load>(&instruction)) {
-      const auto it = variables_.find(op->name);
-      if (it == variables_.end()) {
-        throw std::runtime_error("uninitialized variable: " + op->name);
-      }
-      body_ << "  ldr w8, [sp, #" << it->second << "] // LD "
+      body_ << "  ldr w8, [sp, #" << Offset(*op) << "] // LD "
             << source.at("LD").dump() << '\n';
       Push();
     } else if (const auto* op = std::get_if<ir::Store>(&instruction)) {
       Pop("w0");
-      auto [it, inserted] = variables_.try_emplace(op->name);
-      if (inserted) it->second = Allocate();
-      body_ << "  str w0, [sp, #" << it->second << "] // ST "
+      body_ << "  str w0, [sp, #" << Offset(*op) << "] // ST "
             << source.at("ST").dump() << '\n';
+      stored_ = true;
     } else if (const auto* op = std::get_if<ir::Binary>(&instruction)) {
       Binary(op->op);
     } else if (const auto* op = std::get_if<ir::Jump>(&instruction)) {
@@ -80,7 +78,7 @@ class Emitter {
     if (frame) out << "  sub sp, sp, #" << frame << '\n';
     out << body_.view();
     // ST leaves its value in w0. Programs with output return success.
-    if (writes_ || variables_.empty()) out << "  mov w0, #0\n";
+    if (writes_ || !stored_) out << "  mov w0, #0\n";
     out << "  mov sp, x29\n"
            "  ldp x29, x30, [sp], #16\n"
            "  ret\n";
@@ -97,6 +95,58 @@ class Emitter {
     }
     bytes_ += 4;
     return bytes_ - 4;
+  }
+
+  void OpenFrame(const ir::OpenFrame& op) {
+    if (depth_ < op.parameters) {
+      throw std::runtime_error("OPEN_FRAME: stack underflow");
+    }
+    slots_.insert(slots_.end(), parameters_.begin(), parameters_.end());
+    slots_.insert(slots_.end(), locals_.begin(), locals_.end());
+    while (slots_.size() - depth_ < op.locals) slots_.push_back(Allocate());
+
+    // Keep arguments in place and remove their slots from the operand stack.
+    const auto top = slots_.begin() + depth_;
+    parameters_.assign(top - op.parameters, top);
+    locals_.assign(top, top + op.locals);
+    slots_.erase(top - op.parameters, top + op.locals);
+    depth_ -= op.parameters;
+    initialized_.assign(op.locals, false);
+  }
+
+  template <typename Op>
+  std::size_t Offset(const Op& op) {
+    constexpr bool store = std::same_as<Op, ir::Store>;
+    if (op.location == ir::Location::Parameter) {
+      if (op.index >= parameters_.size()) {
+        throw std::runtime_error("parameter index out of bounds: " +
+                                 std::to_string(op.index));
+      }
+      return parameters_[op.index];
+    }
+    if (op.location == ir::Location::Local) {
+      if (op.index >= locals_.size()) {
+        throw std::runtime_error("local index out of bounds: " +
+                                 std::to_string(op.index));
+      }
+      if (store) initialized_[op.index] = true;
+      if (!initialized_[op.index]) {
+        throw std::runtime_error("uninitialized local variable: " +
+                                 std::to_string(op.index));
+      }
+      return locals_[op.index];
+    }
+    if constexpr (store) {
+      auto [it, inserted] = variables_.try_emplace(op.name);
+      if (inserted) it->second = Allocate();
+      return it->second;
+    } else {
+      const auto it = variables_.find(op.name);
+      if (it == variables_.end()) {
+        throw std::runtime_error("uninitialized variable: " + op.name);
+      }
+      return it->second;
+    }
   }
 
   void Push() {
@@ -182,8 +232,12 @@ class Emitter {
   std::ostringstream body_;
   std::map<std::string, std::size_t> variables_;
   std::vector<std::size_t> slots_;
+  std::vector<std::size_t> parameters_;
+  std::vector<std::size_t> locals_;
+  std::vector<bool> initialized_;
   std::size_t bytes_ = 0;
   std::size_t depth_ = 0;
+  bool stored_ = false;
   bool writes_ = false;
 };
 
@@ -192,7 +246,15 @@ class Emitter {
 std::string EmitArm64(const nlohmann::json& sm) {
   const auto program = LoadSm(sm);
   std::set<std::size_t> targets;
-  for (const auto& instruction : program.instructions) {
+  for (std::size_t pc = 0; pc < program.instructions.size(); ++pc) {
+    const auto& instruction = program.instructions[pc];
+    if (std::holds_alternative<ir::Function>(instruction) ||
+        std::holds_alternative<ir::Call>(instruction)) {
+      const auto index = program.source_indices[pc];
+      throw std::runtime_error("SM instruction " + std::to_string(index) +
+                               ": unsupported ARM64 instruction: " +
+                               sm[index].dump());
+    }
     if (const auto* jump = std::get_if<ir::Jump>(&instruction)) {
       targets.insert(jump->target);
     } else if (const auto* branch = std::get_if<ir::Branch>(&instruction)) {
@@ -208,6 +270,10 @@ std::string EmitArm64(const nlohmann::json& sm) {
     if (targets.contains(pc)) emitter.PlaceLabel(pc);
     const auto index = program.source_indices[pc];
     try {
+      if (!targets.empty() &&
+          std::holds_alternative<ir::OpenFrame>(program.instructions[pc])) {
+        throw std::runtime_error("ARM64 OPEN_FRAME requires straight-line code");
+      }
       emitter.Emit(program.instructions[pc], sm[index]);
     } catch (const std::runtime_error& error) {
       throw std::runtime_error("SM instruction " + std::to_string(index) +

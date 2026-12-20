@@ -168,6 +168,12 @@ class Machine {
   void Step(const ir::Binary& op) {
     const auto right = Pop();
     const auto left = Pop();
+    if (op.op == ir::BinaryOp::kAdd) {
+      if (const auto result = heap_.TryConcat(left, right)) {
+        stack_.push_back(*result);
+        return;
+      }
+    }
     if (ir::IsComparison(op.op)) {
       const auto order = heap_.Compare(left, right);
       if (!order && op.op != ir::BinaryOp::kEq) {

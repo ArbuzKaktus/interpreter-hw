@@ -1,0 +1,9 @@
+{
+  "switch": {
+    "scrutinee": {"string": "z"},
+    "branches": [
+      {"pattern": {"array": ["_"]}, "branch": {"write": {"const": 0}}},
+      {"pattern": "#string", "branch": {"write": {"const": 1}}}
+    ]
+  }
+}

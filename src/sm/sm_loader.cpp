@@ -48,6 +48,30 @@ std::runtime_error ErrorAt(std::size_t index, const std::string& message) {
                             message);
 }
 
+std::size_t DecodeSize(const json& value, std::string_view field) {
+  if (!value.is_number_integer() || value < 0 || value > INT32_MAX) {
+    throw std::runtime_error(std::string(field) +
+                             " expects a nonnegative 32-bit integer");
+  }
+  return value.get<std::size_t>();
+}
+
+template <typename Op>
+Op DecodeAddress(const json& operand) {
+  if (operand.is_string()) return Op{RequireName(operand)};
+  if (!operand.is_object() || operand.size() != 1 ||
+      !(operand.contains("local") || operand.contains("parameter"))) {
+    throw std::runtime_error("invalid variable address");
+  }
+  const auto item = operand.begin();
+  const auto index = DecodeSize(item.value(), item.key());
+  Op op{item.key() + "[" + std::to_string(index) + "]"};
+  op.location = item.key() == "local" ? ir::Location::Local
+                                      : ir::Location::Parameter;
+  op.index = index;
+  return op;
+}
+
 ir::PatternTest DecodePattern(const json& operand) {
   if (operand.is_string()) {
     const auto& name = operand.get_ref<const std::string&>();
@@ -79,6 +103,8 @@ ir::Instruction DecodeSimple(std::string_view opcode) {
   if (opcode == "SCOPE") return ir::Scope{};
   if (opcode == "ENTER") return ir::Enter{};
   if (opcode == "LEAVE") return ir::Leave{};
+  if (opcode == "SET_RESULT") return ir::SetResult{};
+  if (opcode == "RETURN") return ir::Return{};
   if (opcode == "MF") return ir::MatchFailure{};
   throw std::runtime_error("unsupported opcode: " + std::string(opcode));
 }
@@ -131,9 +157,37 @@ SmProgram LoadSm(const nlohmann::json& code) {
         emit(index, ir::Sexp{RequireName(operand[0]),
                              static_cast<std::size_t>(arity)});
       } else if (opcode == "LD") {
-        emit(index, ir::Load{RequireName(operand)});
+        emit(index, DecodeAddress<ir::Load>(operand));
       } else if (opcode == "ST") {
-        emit(index, ir::Store{RequireName(operand)});
+        emit(index, DecodeAddress<ir::Store>(operand));
+      } else if (opcode == "OPEN_FRAME") {
+        if (operand.size() != 2 || !operand.contains("locals") ||
+            !operand.contains("parameters")) {
+          throw std::runtime_error("OPEN_FRAME expects locals and parameters");
+        }
+        emit(index, ir::OpenFrame{
+                        DecodeSize(operand.at("locals"), "locals"),
+                        DecodeSize(operand.at("parameters"), "parameters")});
+      } else if (opcode == "FUNCTION") {
+        if (operand.size() != 3 || !operand.contains("name") ||
+            !operand.contains("entry") || !operand.contains("parameters") ||
+            !operand.at("parameters").is_array()) {
+          throw std::runtime_error("FUNCTION expects name, parameters and entry");
+        }
+        ir::Function function{RequireName(operand.at("name")), {}, 0};
+        for (const auto& parameter : operand.at("parameters")) {
+          function.parameters.push_back(RequireName(parameter));
+        }
+        fixups.push_back(
+            {program.size(), index, RequireName(operand.at("entry"))});
+        emit(index, std::move(function));
+      } else if (opcode == "CALL") {
+        if (operand.size() != 2 || !operand.contains("name") ||
+            !operand.contains("arity")) {
+          throw std::runtime_error("CALL expects name and arity");
+        }
+        emit(index, ir::Call{RequireName(operand.at("name")),
+                             DecodeSize(operand.at("arity"), "arity")});
       } else if (opcode == "PATT") {
         emit(index, DecodePattern(operand));
       } else if (opcode == "BINOP") {
@@ -167,8 +221,19 @@ SmProgram LoadSm(const nlohmann::json& code) {
     auto& instruction = program[fixup.address];
     if (auto* jump = std::get_if<ir::Jump>(&instruction)) {
       jump->target = target->second;
+    } else if (auto* branch = std::get_if<ir::Branch>(&instruction)) {
+      branch->target = target->second;
     } else {
-      std::get<ir::Branch>(instruction).target = target->second;
+      auto& function = std::get<ir::Function>(instruction);
+      function.entry = target->second;
+      if (function.entry == program.size() ||
+          !std::holds_alternative<ir::OpenFrame>(program[function.entry])) {
+        throw ErrorAt(fixup.source_index, "FUNCTION entry must be OPEN_FRAME");
+      }
+      const auto& frame = std::get<ir::OpenFrame>(program[function.entry]);
+      if (frame.parameters != function.parameters.size()) {
+        throw ErrorAt(fixup.source_index, "FUNCTION parameter count mismatch");
+      }
     }
   }
   return result;

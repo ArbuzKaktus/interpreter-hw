@@ -14,6 +14,11 @@ std::string Label(std::size_t address) {
   return "L_" + std::to_string(address);
 }
 
+json Address(const auto& op) {
+  if (op.location == ir::Location::Global) return op.name;
+  return {{op.location == ir::Location::Local ? "local" : "parameter", op.index}};
+}
+
 class Writer {
  public:
   explicit Writer(json& result) : result_(result) {}
@@ -30,11 +35,11 @@ class Writer {
     if (op.default_zero) {
       throw std::logic_error("SM cannot encode load with a default value");
     }
-    result_.push_back({{"LD", op.name}});
+    result_.push_back({{"LD", Address(op)}});
   }
 
   void operator()(const ir::Store& op) const {
-    result_.push_back({{"ST", op.name}});
+    result_.push_back({{"ST", Address(op)}});
   }
 
   void operator()(const ir::Read& op) const {
@@ -76,18 +81,20 @@ class Writer {
   void operator()(const ir::Scope&) const { result_.push_back("SCOPE"); }
   void operator()(const ir::Enter&) const { result_.push_back("ENTER"); }
   void operator()(const ir::Leave&) const { result_.push_back("LEAVE"); }
-  void operator()(const ir::Function&) const {
-    throw std::runtime_error("SM does not support functions");
+  void operator()(const ir::OpenFrame& op) const {
+    result_.push_back({{"OPEN_FRAME", {{"locals", op.locals},
+                                       {"parameters", op.parameters}}}});
   }
-  void operator()(const ir::Call&) const {
-    throw std::runtime_error("SM does not support function calls");
+  void operator()(const ir::Function& op) const {
+    result_.push_back({{"FUNCTION", {{"name", op.name},
+                                     {"parameters", op.parameters},
+                                     {"entry", Label(op.entry)}}}});
   }
-  void operator()(const ir::SetResult&) const {
-    throw std::runtime_error("SM does not support return");
+  void operator()(const ir::Call& op) const {
+    result_.push_back({{"CALL", {{"name", op.name}, {"arity", op.arity}}}});
   }
-  void operator()(const ir::Return&) const {
-    throw std::runtime_error("SM does not support return");
-  }
+  void operator()(const ir::SetResult&) const { result_.push_back("SET_RESULT"); }
+  void operator()(const ir::Return&) const { result_.push_back("RETURN"); }
   void operator()(const ir::MatchFailure&) const { result_.push_back("MF"); }
   void operator()(const ir::Dup&) const { result_.push_back("DUP"); }
   void operator()(const ir::Drop&) const { result_.push_back("DROP"); }
@@ -113,6 +120,8 @@ nlohmann::json WriteSm(const ir::Program& program) {
       targets.insert(jump->target);
     } else if (const auto* branch = std::get_if<ir::Branch>(&instruction)) {
       targets.insert(branch->target);
+    } else if (const auto* function = std::get_if<ir::Function>(&instruction)) {
+      targets.insert(function->entry);
     }
   }
   if (!targets.empty() && *targets.rbegin() > program.size()) {

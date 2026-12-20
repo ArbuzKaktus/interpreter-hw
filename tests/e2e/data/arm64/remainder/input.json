@@ -1,0 +1,3 @@
+{
+  "write": {"binop": "%", "left": {"const": -17}, "right": {"const": 5}}
+}

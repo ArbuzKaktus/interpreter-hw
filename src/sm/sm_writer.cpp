@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -21,7 +22,8 @@ json Address(const auto& op) {
 
 class Writer {
  public:
-  explicit Writer(json& result) : result_(result) {}
+  Writer(json& result, const std::vector<std::size_t>& resolved)
+      : result_(result), resolved_(resolved) {}
 
   void operator()(const ir::Push& op) const {
     if (!std::in_range<std::int32_t>(op.value)) {
@@ -60,11 +62,12 @@ class Writer {
   }
 
   void operator()(const ir::Jump& op) const {
-    result_.push_back({{"JMP", Label(op.target)}});
+    result_.push_back({{"JMP", Label(resolved_[op.target])}});
   }
 
   void operator()(const ir::Branch& op) const {
-    result_.push_back({{op.when_true ? "JNZ" : "JZ", Label(op.target)}});
+    result_.push_back(
+        {{op.when_true ? "JNZ" : "JZ", Label(resolved_[op.target])}});
   }
   void operator()(const ir::Array& op) const {
     result_.push_back({{"ARRAY", op.size}});
@@ -109,31 +112,66 @@ class Writer {
 
  private:
   json& result_;
+  const std::vector<std::size_t>& resolved_;
 };
 
 }
 
 nlohmann::json WriteSm(const ir::Program& program) {
+  const auto unknown = program.size() + 1;
+  std::vector<std::size_t> resolved(program.size() + 1, unknown);
+  std::vector<std::size_t> path;
+  const auto resolve = [&](std::size_t start) {
+    path.clear();
+    auto target = start;
+    while (target <= program.size() && resolved[target] == unknown) {
+      resolved[target] = target;
+      if (target == program.size()) break;
+      const auto* jump = std::get_if<ir::Jump>(&program[target]);
+      if (!jump) break;
+      path.push_back(target);
+      target = jump->target;
+    }
+    if (target > program.size()) {
+      throw std::logic_error("IR jump outside the program");
+    }
+    target = resolved[target];
+    if (target == program.size() ||
+        !std::holds_alternative<ir::Jump>(program[target])) {
+      for (auto address : path) resolved[address] = target;
+    }
+    return resolved[start];
+  };
+
   std::set<std::size_t> targets;
-  for (const auto& instruction : program) {
+  std::vector<bool> skip(program.size());
+  auto next = program.size();
+  for (auto address = program.size(); address-- > 0;) {
+    const auto& instruction = program[address];
     if (const auto* jump = std::get_if<ir::Jump>(&instruction)) {
-      targets.insert(jump->target);
+      const auto target = resolve(jump->target);
+      if (target == next || (address < jump->target && jump->target <= next)) {
+        skip[address] = true;
+        continue;
+      }
+      targets.insert(target);
     } else if (const auto* branch = std::get_if<ir::Branch>(&instruction)) {
-      targets.insert(branch->target);
+      targets.insert(resolve(branch->target));
     } else if (const auto* function = std::get_if<ir::Function>(&instruction)) {
       targets.insert(function->entry);
     }
+    next = address;
   }
   if (!targets.empty() && *targets.rbegin() > program.size()) {
     throw std::logic_error("IR jump outside the program");
   }
 
   auto result = json::array();
-  const Writer writer(result);
+  const Writer writer(result, resolved);
   for (std::size_t address = 0; address < program.size(); ++address) {
     if (targets.contains(address))
       result.push_back({{"LABEL", Label(address)}});
-    std::visit(writer, program[address]);
+    if (!skip[address]) std::visit(writer, program[address]);
   }
   if (targets.contains(program.size())) {
     result.push_back({{"LABEL", Label(program.size())}});

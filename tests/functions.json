@@ -1,0 +1,32 @@
+{
+  "scope": {
+    "decls": [
+      {"name": "x", "spec": "var"},
+      {"name": "run", "spec": {"fun": {
+        "args": ["x"],
+        "body": {"seq": {
+          "left": {"return": {"expr": {"var": "x"}}},
+          "right": {"write": {"call": {"fun": "sum", "args": [{"const": 3}]}}}
+        }}
+      }}},
+      {"name": "sum", "spec": {"fun": {
+        "args": ["n"],
+        "body": {"if": {
+          "cond": {"var": "n"},
+          "then": {"return": {"expr": {
+            "binop": "+",
+            "left": {"call": {"fun": "sum", "args": [
+              {"binop": "-", "left": {"var": "n"}, "right": {"const": 1}}
+            ]}},
+            "right": {"var": "n"}
+          }}},
+          "else": {"return": {"expr": {"var": "x"}}}
+        }}
+      }}}
+    ],
+    "body": {"seq": {
+      "left": {"call": {"fun": "run", "args": [{"const": 7}]}},
+      "right": {"write": {"var": "x"}}
+    }}
+  }
+}

@@ -93,6 +93,11 @@ class Machine {
   }
 
  private:
+  struct Frame {
+    std::size_t pc;
+    runtime::Value result;
+  };
+
   runtime::Value Pop() {
     if (stack_.empty()) throw std::runtime_error("stack underflow");
     const auto value = stack_.back();
@@ -105,17 +110,18 @@ class Machine {
                                                        : op.value);
   }
 
-  void Step(const ir::Load& op) {
+  runtime::Value* Lookup(const std::string& name) {
     for (auto scope = scopes_.rbegin(); scope != scopes_.rend(); ++scope) {
-      const auto found = scope->find(op.name);
-      if (found != scope->end()) {
-        stack_.push_back(found->second);
-        return;
-      }
+      const auto found = scope->find(name);
+      if (found != scope->end()) return &found->second;
     }
-    const auto found = variables_.find(op.name);
-    if (found != variables_.end()) {
-      stack_.push_back(found->second);
+    const auto found = variables_.find(name);
+    return found == variables_.end() ? nullptr : &found->second;
+  }
+
+  void Step(const ir::Load& op) {
+    if (const auto* value = Lookup(op.name)) {
+      stack_.push_back(*value);
     } else if (op.default_zero) {
       stack_.push_back(std::int64_t{0});
     } else {
@@ -126,16 +132,14 @@ class Machine {
   void Store(const std::string& name, runtime::Value value) {
     if (pending_scope_) {
       (*pending_scope_)[name] = value;
-      return;
-    }
-    for (auto scope = scopes_.rbegin(); scope != scopes_.rend(); ++scope) {
-      const auto found = scope->find(name);
-      if (found != scope->end()) {
-        found->second = value;
-        return;
+    } else if (auto* binding = Lookup(name)) {
+      if (std::holds_alternative<runtime::Function>(*binding)) {
+        throw std::runtime_error("not a variable: " + name);
       }
+      *binding = value;
+    } else {
+      variables_[name] = value;
     }
-    variables_[name] = value;
   }
 
   void Step(const ir::Store& op) { Store(op.name, Pop()); }
@@ -241,6 +245,44 @@ class Machine {
     scopes_.pop_back();
   }
 
+  void Step(const ir::Function& op) {
+    if (!pending_scope_) throw std::runtime_error("no pending scope");
+    (*pending_scope_)[op.name] = &op;
+  }
+
+  void Step(const ir::Call& op) {
+    const auto* binding = Lookup(op.name);
+    if (!binding) throw std::runtime_error("undefined function: " + op.name);
+    const auto* callee = std::get_if<runtime::Function>(binding);
+    if (!callee) throw std::runtime_error("not a function: " + op.name);
+    const auto& function = **callee;
+    if (op.arity != function.parameters.size()) {
+      throw std::runtime_error("wrong number of arguments for " + op.name);
+    }
+    const auto args = PopElements(op.arity);
+    Environment parameters;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+      parameters[function.parameters[i]] = args[i];
+    }
+    frames_.push_back({pc_, std::int64_t{0}});
+    scopes_.push_back(std::move(parameters));
+    pc_ = function.entry;
+  }
+
+  // In the playground, return statements update the result without jumping.
+  void Step(const ir::SetResult&) {
+    if (frames_.empty()) throw std::runtime_error("return outside function");
+    frames_.back().result = Pop();
+  }
+
+  void Step(const ir::Return&) {
+    if (frames_.empty()) throw std::runtime_error("return outside function");
+    stack_.push_back(frames_.back().result);
+    pc_ = frames_.back().pc;
+    frames_.pop_back();
+    scopes_.pop_back();
+  }
+
   void Step(const ir::PatternTest& op) {
     stack_.push_back(static_cast<std::int64_t>(heap_.Matches(Pop(), op)));
   }
@@ -267,6 +309,7 @@ class Machine {
   Environment variables_;
   std::vector<Environment> scopes_;
   std::optional<Environment> pending_scope_;
+  std::vector<Frame> frames_;
   std::vector<runtime::Value> stack_;
   std::size_t pc_ = 0;
   std::size_t input_position_ = 0;

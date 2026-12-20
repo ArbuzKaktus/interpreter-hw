@@ -68,6 +68,15 @@ class Printer {
   void operator()(const Scope&) const { output_ << "scope"; }
   void operator()(const Enter&) const { output_ << "enter"; }
   void operator()(const Leave&) const { output_ << "leave"; }
+  void operator()(const Function& op) const {
+    output_ << "function " << std::quoted(op.name) << ' ' << op.entry;
+    for (const auto& name : op.parameters) output_ << ' ' << std::quoted(name);
+  }
+  void operator()(const Call& op) const {
+    output_ << "call " << std::quoted(op.name) << ' ' << op.arity;
+  }
+  void operator()(const SetResult&) const { output_ << "set_result"; }
+  void operator()(const Return&) const { output_ << "return"; }
   void operator()(const MatchFailure&) const { output_ << "match_failure"; }
   void operator()(const Dup&) const { output_ << "dup"; }
   void operator()(const Drop&) const { output_ << "drop"; }

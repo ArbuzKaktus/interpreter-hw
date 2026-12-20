@@ -42,6 +42,12 @@ target_compile_options(interpreter PRIVATE -Wall -Wextra -Wpedantic)
 enable_testing()
 
 add_test(
+    NAME sm_jumps
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/jumps.cmake)
+
+add_test(
     NAME ast_to_sm_roundtrip
     COMMAND ${CMAKE_COMMAND}
         -DINTERPRETER=$<TARGET_FILE:interpreter>

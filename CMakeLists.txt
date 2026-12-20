@@ -61,6 +61,14 @@ add_interpreter_test(
     ""
     "10\\n4\\n21\\n2\\n1\\n1\\n0\\n1\\n1\\n1\\n0\\n1\\n1\\n"
 )
+foreach(program IN ITEMS expressions short_circuit)
+    add_test(
+        NAME sm_${program}_roundtrip
+        COMMAND ${CMAKE_COMMAND}
+            -DINTERPRETER=$<TARGET_FILE:interpreter>
+            -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/${program}.json
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/expression_roundtrip.cmake)
+endforeach()
 add_interpreter_test(control_flow control_flow.json 3 "111\\n3\\n2\\n1\\n6\\n")
 add_interpreter_test(compound_assignment compound.json "" "7\\n")
 add_interpreter_test(

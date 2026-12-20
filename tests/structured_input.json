@@ -1,0 +1,11 @@
+{
+  "seq": {
+    "left": {"read": "x"},
+    "right": {
+      "seq": {
+        "left": {"read": "y"},
+        "right": {"write": {"array": [{"var": "x"}, {"var": "y"}]}}
+      }
+    }
+  }
+}

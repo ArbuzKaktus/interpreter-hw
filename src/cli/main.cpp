@@ -1,13 +1,12 @@
-#include <cstdint>
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "cli/input.h"
 #include "compiler/ast_compiler.h"
 #include "sm/sm_loader.h"
 #include "sm/sm_writer.h"
@@ -39,7 +38,7 @@ nlohmann::json ParseProgram(std::istream& source) {
       });
 }
 
-void RunSm(const SmProgram& program, const std::vector<std::int64_t>& input) {
+void RunSm(const SmProgram& program, runtime::Input& input) {
   std::ostringstream output;
   try {
     Execute(program.instructions, input, output, IntegerMode::kWrapping32);
@@ -50,47 +49,6 @@ void RunSm(const SmProgram& program, const std::vector<std::int64_t>& input) {
         error.what());
   }
   std::cout << output.str();
-}
-
-std::vector<std::int64_t> ParseInput(const std::string& text, bool sm) {
-  constexpr char kWhitespace[] = " \t\r\n";
-  if (sm && !text.empty()) {
-    const auto last = text.find_last_not_of(kWhitespace);
-    if (last == std::string::npos || text[last] == ',') {
-      throw std::runtime_error("empty value in --input");
-    }
-  }
-  std::vector<std::int64_t> values;
-  std::stringstream stream(text);
-  std::string part;
-  while (std::getline(stream, part, ',')) {
-    if (sm) {
-      const auto first = part.find_first_not_of(kWhitespace);
-      if (first == std::string::npos) {
-        throw std::runtime_error("empty value in --input");
-      }
-      const auto last = part.find_last_not_of(kWhitespace);
-      part = part.substr(first, last - first + 1);
-      if (part.front() == '+') {
-        throw std::runtime_error("invalid number in --input: " + part);
-      }
-    }
-    if (part.empty()) {
-      throw std::runtime_error("empty value in --input");
-    }
-    std::size_t parsed_characters = 0;
-    const std::int64_t value = std::stoll(part, &parsed_characters);
-    if (parsed_characters != part.size()) {
-      throw std::runtime_error("invalid number in --input: " + part);
-    }
-    if (sm && (value < std::numeric_limits<std::int32_t>::min() ||
-               value > std::numeric_limits<std::int32_t>::max())) {
-      throw std::runtime_error(
-          "input value is outside the signed 32-bit range");
-    }
-    values.push_back(value);
-  }
-  return values;
 }
 
 enum ExitCodes { SUCCESS, FAIL };
@@ -160,7 +118,7 @@ int main(int argc, char* argv[]) {
       std::cout << CompileSm(json).dump(2) << '\n';
       return ExitCodes::SUCCESS;
     }
-    const auto input = ParseInput(input_text, is_sm);
+    auto input = ParseInput(input_text, is_sm);
     if (is_sm) {
       const auto program = LoadSm(json);
       if (dump_ir) {

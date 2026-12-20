@@ -27,6 +27,7 @@ target_compile_options(interpreter_ir PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(interpreter
     src/compiler/arm64.cpp
     src/cli/main.cpp
+    src/cli/input.cpp
     src/compiler/ast_compiler.cpp
     src/sm/sm_loader.cpp
     src/sm/sm_writer.cpp)
@@ -87,6 +88,18 @@ add_interpreter_test(
     "6\\n4\\n2\\n1\\n1\\n"
 )
 add_interpreter_test(sm_reads_in_order sm/read_operands.json "7,2" "5\\n")
+add_interpreter_test(
+    ast_structured_input
+    structured_input.json
+    "[\"a,b\", {4, -2}], Pair (Leaf, {})"
+    "[[\"a,b\", {4, -2}], Pair (Leaf, {})]\\n"
+)
+add_interpreter_test(
+    sm_structured_input
+    sm/read.json
+    "{Box([\"x,y\", -7]), {}, []}"
+    "{Box ([\"x,y\", -7]), {}, []}\\n"
+)
 add_interpreter_test(
     sm_overflow_branch
     sm/overflow_branch.json
@@ -287,6 +300,18 @@ add_interpreter_failure_test(
     sm/read.json
     "7,2147483648"
     "input value is outside the signed 32-bit range"
+)
+add_interpreter_failure_test(
+    sm_nested_input_out_of_range
+    sm/read.json
+    "1, [{Box(2147483648)}]"
+    "input value is outside the signed 32-bit range"
+)
+add_interpreter_failure_test(
+    ast_invalid_nested_input
+    structured_input.json
+    "[1, 2}, 3"
+    "unexpected token in --input"
 )
 add_interpreter_failure_test(
     sm_trailing_input_comma

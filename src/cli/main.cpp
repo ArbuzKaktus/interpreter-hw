@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <set>
@@ -8,6 +9,7 @@
 
 #include "cli/input.h"
 #include "compiler/ast_compiler.h"
+#include "parser/source.h"
 #include "sm/sm_loader.h"
 #include "sm/sm_writer.h"
 #include "vm/vm.h"
@@ -94,7 +96,9 @@ int main(int argc, char* argv[]) {
       }
       source = &file;
     }
-    const auto json = ParseProgram(*source);
+    const bool is_source =
+        std::filesystem::path(program_path).extension() == ".l0";
+    const auto json = is_source ? ParseSource(*source) : ParseProgram(*source);
     const bool is_sm = sm || json.is_array();
     if (emit_sm) {
       if (is_sm || dump_ir) {

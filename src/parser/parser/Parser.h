@@ -7,7 +7,7 @@
 #include <vector>
 #include <utility>
 
-#include "Token.h"
+#include "../lexer/Token.h"
 #include "../ast/ast.h"
 
 class Parser {
@@ -108,13 +108,11 @@ private:
 
         while (IsKeyword("var") || IsKeyword("fun")) {
             if (IsKeyword("var")) {
-                auto declarations = ParseVarDecls();
-                for (auto& declaration : declarations)
-                    scope->variables.push_back(std::move(declaration));
+                ParseVarDecls(*scope);
             } else {
-                scope->functions.push_back(ParseFunctionDecl());
+                scope->declarations.emplace_back(ParseFunctionDecl());
             }
-            Expect(TokenType::kSemicolon);
+            OptionalSemicolon();
         }
 
         while (!Is(TokenType::kRightBrace) && !Is(TokenType::kEof))
@@ -123,29 +121,22 @@ private:
         return scope;
     }
 
-    std::vector<VarDecl> ParseVarDecls() {
+    void ParseVarDecls(ScopeStmt& scope) {
         ExpectKeyword("var");
 
-        std::vector<VarDecl> declarations;
-
         do {
-            VarDecl declaration;
-            declaration.name = ExpectIdentifier().lexeme;
-
+            VarDecl declaration(ExpectIdentifier().lexeme);
             if (MatchOperator("="))
                 declaration.initializer = ParseExpression();
 
-            declarations.push_back(std::move(declaration));
+            scope.declarations.emplace_back(std::move(declaration));
         } while (Match(TokenType::kComma));
-
-        return declarations;
     }
 
     FunctionDecl ParseFunctionDecl() {
         ExpectKeyword("fun");
 
-        FunctionDecl function;
-        function.name = ExpectIdentifier().lexeme;
+        FunctionDecl function(ExpectIdentifier().lexeme, {}, nullptr);
 
         Expect(TokenType::kLeftParen);
 
@@ -169,8 +160,11 @@ private:
     }
 
     StmtPtr ParseStatement() {
-        if (Is(TokenType::kLeftBrace))
-            return ParseScope();
+        if (Is(TokenType::kLeftBrace)) {
+            auto scope = ParseScope();
+            OptionalSemicolon();
+            return scope;
+        }
 
         if (IsKeyword("read"))
             return ParseRead();
@@ -187,7 +181,7 @@ private:
         if (IsKeyword("for"))
             return ParseFor();
 
-        if (IsKeyword("if"))
+        if (MatchKeyword("if"))
             return ParseIf();
 
         if (IsKeyword("skip")) {
@@ -290,7 +284,6 @@ private:
     }
 
     StmtPtr ParseIf() {
-        ExpectKeyword("if");
         Expect(TokenType::kLeftParen);
 
         auto condition = ParseExpression();
@@ -303,29 +296,7 @@ private:
         if (MatchKeyword("else")) {
             elseBranch = ParseStatement();
         } else if (MatchKeyword("elif")) {
-            Expect(TokenType::kLeftParen);
-            auto elifCondition = ParseExpression();
-            Expect(TokenType::kRightParen);
-
-            auto elifThen = ParseStatement();
-            StmtPtr elifElse = nullptr;
-
-            if (MatchKeyword("else") || MatchKeyword("elif")) {
-                if (tokens_[pos_ - 1].lexeme == "elif") {
-                    --pos_;
-                    elifElse = ParseIf();
-                } else {
-                    elifElse = ParseStatement();
-                }
-            }
-
-            elseBranch = std::make_unique<IfStmt>(
-                IfStmt{
-                    std::move(elifCondition),
-                    std::move(elifThen),
-                    std::move(elifElse)
-                }
-            );
+            elseBranch = ParseIf();
         }
 
         return std::make_unique<IfStmt>(
@@ -344,6 +315,8 @@ private:
 
         if (!Is(TokenType::kSemicolon) &&
             !Is(TokenType::kRightBrace) &&
+            !Is(TokenType::kPipe) &&
+            !IsKeyword("else") && !IsKeyword("elif") &&
             !Is(TokenType::kEof)) {
             value = ParseExpression();
         }
@@ -367,8 +340,7 @@ private:
         std::vector<SwitchBranch> branches;
 
         while (MatchKeyword("case")) {
-            SwitchBranch branch;
-            branch.pattern = ParsePattern();
+            SwitchBranch branch(ParsePattern(), {});
 
             Expect(TokenType::kArrow);
 
@@ -430,7 +402,7 @@ private:
     }
 
     int Precedence(const std::string& op) const {
-        if (op == "||") return 1;
+        if (op == "!!") return 1;
         if (op == "&&") return 2;
         if (op == "==" || op == "!=") return 3;
         if (op == "<" || op == ">" || op == "<=" || op == ">=")
@@ -438,7 +410,6 @@ private:
         if (op == ":") return 5;
         if (op == "+" || op == "-") return 6;
         if (op == "*" || op == "/" || op == "%") return 7;
-        if (op == "!!") return 8;
 
         return -1;
     }
@@ -479,7 +450,7 @@ private:
 
             ++pos_;
 
-            auto right = ParseExpression(precedence + 1);
+            auto right = ParseExpression(op == ":" ? precedence : precedence + 1);
 
             left = std::make_unique<BinaryExpr>(
                 BinaryExpr{
@@ -491,6 +462,12 @@ private:
         }
 
         return left;
+    }
+
+    std::string ParseNumber() {
+        const bool negative = MatchOperator("-");
+        auto digits = Expect(TokenType::kNumber).lexeme;
+        return negative ? "-" + digits : digits;
     }
 
     ExprPtr ParsePrimary() {
@@ -545,9 +522,8 @@ private:
             );
         }
 
-        if (Is(TokenType::kNumber)) {
-            auto value = Current().lexeme;
-            ++pos_;
+        if (Is(TokenType::kNumber) || IsOperator("-")) {
+            auto value = ParseNumber();
 
             return std::make_unique<LiteralExpr>(
                 LiteralExpr{LiteralExpr::Kind::Number, value}
@@ -644,8 +620,10 @@ private:
             );
         }
 
-        if (Is(TokenType::kNumber) ||
-            Is(TokenType::kString) ||
+        if (Is(TokenType::kNumber) || IsOperator("-"))
+            return std::make_unique<LiteralPattern>(ParseNumber());
+
+        if (Is(TokenType::kString) ||
             Is(TokenType::kChar)) {
             auto value = Current().lexeme;
             ++pos_;

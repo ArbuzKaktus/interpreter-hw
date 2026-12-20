@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <utility>
+#include <variant>
 
 // ============================================================
 // Base interfaces
@@ -399,8 +400,7 @@ struct FunctionDecl {
 
 // { decls? stmt+ }
 struct ScopeStmt final : Statement {
-    std::vector<VarDecl> variables;
-    std::vector<FunctionDecl> functions;
+    std::vector<std::variant<VarDecl, FunctionDecl>> declarations;
     std::vector<StmtPtr> statements;
 
     void accept(NodeVisitor& v) override {

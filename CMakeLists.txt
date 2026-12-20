@@ -28,6 +28,7 @@ add_executable(interpreter
     src/cli/main.cpp
     src/cli/input.cpp
     src/compiler/ast_compiler.cpp
+    src/parser/source.cpp
     src/sm/sm_loader.cpp
     src/sm/sm_writer.cpp)
 target_link_libraries(interpreter PRIVATE interpreter_ir)
@@ -73,6 +74,14 @@ foreach(program IN ITEMS expressions short_circuit)
 endforeach()
 add_interpreter_test(control_flow control_flow.json 3 "111\\n3\\n2\\n1\\n6\\n")
 add_interpreter_test(compound_assignment compound.json "" "7\\n")
+add_interpreter_test(source_program source.l0 5 "15\\n")
+add_test(
+    NAME source_to_sm_roundtrip
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -DAST=${CMAKE_CURRENT_SOURCE_DIR}/tests/source.l0
+        -DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/compiled_source.json
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/compiler_roundtrip.cmake)
 add_interpreter_test(
     sm_playground_export
     sm/control_flow.json

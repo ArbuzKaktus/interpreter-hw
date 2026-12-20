@@ -47,7 +47,6 @@ public:
                 continue;
             }
 
-            size_t start = position_;
             char c = Peek();
 
             if (std::isdigit(static_cast<unsigned char>(c))) {
@@ -155,7 +154,7 @@ private:
             source_.substr(start, position_ - start)
         );
 
-        if (Keywords().contains(word)) {
+        if (Keywords().count(word)) {
             AddToken(TokenType::kKeyword, start);
         }
         else {
@@ -224,13 +223,19 @@ private:
     void TokenizePunctuationOrOperator() {
         size_t start = position_;
 
+        if (source_.substr(position_, 2) == "->") {
+            position_ += 2;
+            AddToken(TokenType::kArrow, start);
+            return;
+        }
+
         // Longest match first.
         static const std::vector<std::string_view> operators = {
             "!!", "&&",
             "==", "!=", "<=", ">=",
             "+=", "-=", "*=", "/=", "%=",
             "<", ">", "+", "-", "*", "/", "%",
-            ":"
+            ":", "=", "_"
         };
 
         for (auto op : operators) {

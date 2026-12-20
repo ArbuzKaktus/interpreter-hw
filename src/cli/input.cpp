@@ -6,6 +6,7 @@
 #include <ranges>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -40,13 +41,13 @@ class InputParser {
     runtime::Array values;
     if (end != kEnd && Take(end)) return values;
     do {
-      values.push_back(Value(depth));
-    } while (Take(','));
+      values.push_back(Value(end, depth));
+    } while (Take(',') || ((end == ']' || end == '}') && Take(';')));
     if (!Take(end)) throw std::runtime_error("unexpected token in --input");
     return values;
   }
 
-  runtime::Value Value(int depth) {
+  runtime::Value Value(int end, int depth) {
     const int c = Peek();
     if (c == kEnd || c == ',')
       throw std::runtime_error("empty value in --input");
@@ -61,6 +62,7 @@ class InputParser {
     }
     if (c == '"') return String();
     if (std::isupper(c)) return Sexp(depth);
+    if (end == ']' && std::islower(c)) return PlainText();
     std::int64_t number;
     if ((sm_ && c == '+') || !(stream_ >> number))
       throw std::runtime_error("invalid number in --input");
@@ -69,6 +71,15 @@ class InputParser {
           "input value is outside the signed 32-bit range");
     }
     return number;
+  }
+
+  runtime::Value PlainText() {
+    constexpr std::string_view delimiters = ",;[]{}()\"";
+    std::string text;
+    while (stream_.peek() != kEnd && !delimiters.contains(stream_.peek()))
+      text += static_cast<char>(stream_.get());
+    text.erase(text.find_last_not_of(" \t\n\r\f\v") + 1);
+    return heap_.Allocate(std::move(text));
   }
 
   runtime::Value String() {

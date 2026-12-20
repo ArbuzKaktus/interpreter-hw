@@ -193,7 +193,6 @@ class JsonVisitor final : public NodeVisitor {
       result_ = std::move(body);
       return;
     }
-    // Prepend initializers from the end so they execute in source order.
     std::vector<json> decls(node.declarations.size());
     for (std::size_t i = decls.size(); i > 0; --i) {
       const auto& declaration = node.declarations[i - 1];
@@ -248,7 +247,7 @@ class JsonVisitor final : public NodeVisitor {
 
   json result_;
 };
-}  // namespace
+}
 
 nlohmann::json EmitJson(const StmtPtr& program) {
   return JsonVisitor().Convert(program);

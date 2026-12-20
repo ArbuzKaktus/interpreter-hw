@@ -7,4 +7,4 @@
 
 nlohmann::json WriteSm(const ir::Program& program);
 
-#endif  // HW1_SRC_SM_SM_WRITER_H_
+#endif

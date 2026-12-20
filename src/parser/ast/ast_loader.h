@@ -7,4 +7,4 @@
 
 StmtPtr LoadProgram(const nlohmann::json& program);
 
-#endif  // HW1_SRC_PARSER_AST_AST_LOADER_H_
+#endif

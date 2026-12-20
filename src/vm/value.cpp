@@ -19,7 +19,7 @@ std::size_t CheckedIndex(std::int64_t index, std::size_t size) {
   return static_cast<std::size_t>(index);
 }
 
-}  // namespace
+}
 
 std::int64_t Integer(const Value& value) {
   if (const auto* number = std::get_if<std::int64_t>(&value)) return *number;
@@ -250,4 +250,4 @@ std::optional<int> Heap::Compare(const Value& left, const Value& right,
   return size_order;
 }
 
-}  // namespace runtime
+}

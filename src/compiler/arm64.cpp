@@ -57,7 +57,6 @@ class Emitter {
     } else if (std::holds_alternative<ir::Write>(instruction)) {
       writes_ = true;
       Pop("w8");
-      // Darwin passes variadic arguments on the stack.
       body_ << "  str w8, [sp, #-16]!\n"
                "  adrp x0, Lformat@PAGE\n"
                "  add x0, x0, Lformat@PAGEOFF\n"
@@ -77,7 +76,6 @@ class Emitter {
            "  mov x29, sp\n";
     if (frame) out << "  sub sp, sp, #" << frame << '\n';
     out << body_.view();
-    // ST leaves its value in w0. Programs with output return success.
     if (writes_ || !stored_) out << "  mov w0, #0\n";
     out << "  mov sp, x29\n"
            "  ldp x29, x30, [sp], #16\n"
@@ -87,9 +85,7 @@ class Emitter {
   }
 
  private:
-  // Variables and reusable operand slots share one 16-byte aligned frame.
   std::size_t Allocate() {
-    // Largest aligned frame encodable by one unshifted SUB immediate.
     if (bytes_ == 4080) {
       throw std::runtime_error("ARM64 stack frame exceeds 4080 bytes");
     }
@@ -105,7 +101,6 @@ class Emitter {
     slots_.insert(slots_.end(), locals_.begin(), locals_.end());
     while (slots_.size() - depth_ < op.locals) slots_.push_back(Allocate());
 
-    // Keep arguments in place and remove their slots from the operand stack.
     const auto top = slots_.begin() + depth_;
     parameters_.assign(top - op.parameters, top);
     locals_.assign(top, top + op.locals);
@@ -195,7 +190,6 @@ class Emitter {
         break;
       case Op::kDiv:
       case Op::kRem:
-        // AArch64 SDIV would silently return zero for a zero divisor.
         body_ << "  cbnz w9, 1f\n  mov w0, #1\n  bl _exit\n1:\n";
         if (op == Op::kDiv) {
           body_ << "  sdiv w8, w8, w9\n";
@@ -241,7 +235,7 @@ class Emitter {
   bool writes_ = false;
 };
 
-}  // namespace
+}
 
 std::string EmitArm64(const nlohmann::json& sm) {
   const auto program = LoadSm(sm);

@@ -11,7 +11,6 @@
 
 ir::Program CompileVisitor::Compile(Statement& program, bool top_level) {
   if (auto* scope = dynamic_cast<ScopeStmt*>(&program)) {
-    // A single enclosing block disappears in the JSON form of the AST.
     if (top_level && scope->declarations.empty() &&
         scope->statements.size() == 1) {
       return Compile(*scope->statements.front(), true);
@@ -186,7 +185,6 @@ void CompileVisitor::Visit(AssignStmt& node) {
     target->object->accept(*this);
     target->index->accept(*this);
     if (compound) {
-      // Re-evaluate the element so the old value joins the new one.
       target->object->accept(*this);
       target->index->accept(*this);
       Emit(ir::Elem{});
@@ -439,7 +437,6 @@ void CompileVisitor::Visit(TypePattern& node) {
   if (const auto kind = ir::FindPatternKind(node.type)) {
     Test({*kind, {}});
   } else {
-    // An unknown #tag degrades to a plain string pattern.
     LoadPatternValue();
     Emit(ir::String{"#" + node.type});
     EqualityCheck();

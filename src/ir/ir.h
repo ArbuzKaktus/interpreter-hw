@@ -100,11 +100,9 @@ struct PatternTest {
   std::size_t arity = 0;
 };
 
-// Jump targets are instruction indices. Program::size() means exit.
 struct Jump {
   std::size_t target;
 };
-// Consumes the condition on both paths.
 struct Branch {
   std::size_t target;
   bool when_true;
@@ -119,6 +117,6 @@ using Program = std::vector<Instruction>;
 
 void Dump(const Program& program, std::ostream& output);
 
-}  // namespace ir
+}
 
-#endif  // HW1_SRC_IR_IR_H_
+#endif

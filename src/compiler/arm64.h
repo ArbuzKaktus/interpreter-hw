@@ -6,4 +6,4 @@
 
 std::string EmitArm64(const nlohmann::json& sm);
 
-#endif  // HW1_SRC_COMPILER_ARM64_H_
+#endif

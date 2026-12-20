@@ -105,7 +105,7 @@ class Printer {
   std::ostream& output_;
 };
 
-}  // namespace
+}
 
 std::string_view Symbol(BinaryOp op) { return Describe(op).symbol; }
 
@@ -145,4 +145,4 @@ void Dump(const Program& program, std::ostream& output) {
   output << program.size() << ": end\n";
 }
 
-}  // namespace ir
+}

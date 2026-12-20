@@ -29,7 +29,6 @@ using Object = std::variant<Array, std::string, Sexp>;
 
 std::int64_t Integer(const Value& value);
 
-// The arena owns objects. References can form cycles without ownership cycles.
 class Heap {
  public:
   Reference Allocate(Object object);
@@ -54,6 +53,6 @@ class Heap {
   std::vector<Object> objects_;
 };
 
-}  // namespace runtime
+}
 
-#endif  // HW1_SRC_VM_VALUE_H_
+#endif

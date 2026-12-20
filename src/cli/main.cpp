@@ -11,9 +11,14 @@
 #include "compiler/ast_compiler.h"
 #include "sm/sm_loader.h"
 #include "sm/sm_writer.h"
+#include "compiler/arm64.h"
 #include "vm/vm.h"
 
 namespace {
+
+nlohmann::json CompileSm(const nlohmann::json& ast) {
+  return WriteSm(CompileAst(ast, AstTarget::kStackMachine));
+}
 
 nlohmann::json ParseProgram(std::istream& source) {
   using Event = nlohmann::json::parse_event_t;
@@ -98,18 +103,22 @@ int main(int argc, char* argv[]) {
     bool sm = false;
     bool dump_ir = false;
     bool emit_sm = false;
+    bool emit_asm = false;
     std::string input_text;
     for (int index = 1; index < argc; ++index) {
       const std::string argument = argv[index];
       if (argument == "--help") {
         std::cout << "Usage: interpreter [program.json] [--sm] "
                      "[--input 1,2,3] [--dump-ir | --emit-sm]\n";
+        std::cout << "       interpreter [program.json] [--sm] --emit-asm\n";
         return ExitCodes::SUCCESS;
       }
       if (argument == "--dump-ir") {
         dump_ir = true;
       } else if (argument == "--emit-sm") {
         emit_sm = true;
+      } else if (argument == "--emit-asm") {
+        emit_asm = true;
       } else if (argument == "--sm") {
         sm = true;
       } else if (argument == "--input") {
@@ -135,13 +144,20 @@ int main(int argc, char* argv[]) {
     }
     const auto json = ParseProgram(*source);
     const bool is_sm = sm || json.is_array();
+    if (emit_asm) {
+      if (emit_sm || dump_ir) {
+        throw std::runtime_error(
+            "--emit-asm cannot be combined with --emit-sm or --dump-ir");
+      }
+      std::cout << (is_sm ? EmitArm64(json) : EmitArm64(CompileSm(json)));
+      return ExitCodes::SUCCESS;
+    }
     if (emit_sm) {
       if (is_sm || dump_ir) {
         throw std::runtime_error(
             "--emit-sm requires AST input and no --dump-ir");
       }
-      std::cout << WriteSm(CompileAst(json, AstTarget::kStackMachine)).dump(2)
-                << '\n';
+      std::cout << CompileSm(json).dump(2) << '\n';
       return ExitCodes::SUCCESS;
     }
     const auto input = ParseInput(input_text, is_sm);

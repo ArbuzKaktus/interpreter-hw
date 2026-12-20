@@ -36,12 +36,17 @@ bool IsComparison(BinaryOp op);
 struct Push {
   std::int64_t value;
 };
+enum class Location { Global, Local, Parameter };
 struct Load {
   std::string name;
   bool default_zero = false;
+  Location location = Location::Global;
+  std::size_t index = 0;
 };
 struct Store {
   std::string name;
+  Location location = Location::Global;
+  std::size_t index = 0;
 };
 struct Read {
   std::string name;
@@ -68,6 +73,10 @@ struct SetElem {};
 struct Scope {};
 struct Enter {};
 struct Leave {};
+struct OpenFrame {
+  std::size_t locals;
+  std::size_t parameters;
+};
 struct Function {
   std::string name;
   std::vector<std::string> parameters;
@@ -104,8 +113,8 @@ struct Branch {
 using Instruction =
     std::variant<Push, Load, Store, Read, ReadStack, Write, Binary, ToBool,
                  Jump, Branch, Array, String, Length, Elem, SetElem, Sexp,
-                 Scope, Enter, Leave, Function, Call, SetResult, Return,
-                 MatchFailure, PatternTest, Dup, Drop>;
+                 Scope, Enter, Leave, OpenFrame, Function, Call, SetResult,
+                 Return, MatchFailure, PatternTest, Dup, Drop>;
 using Program = std::vector<Instruction>;
 
 void Dump(const Program& program, std::ostream& output);

@@ -101,6 +101,13 @@ add_interpreter_test(
     "6\\n4\\n2\\n1\\n1\\n"
 )
 add_interpreter_test(sm_reads_in_order sm/read_operands.json "7,2" "5\\n")
+add_interpreter_test(sm_open_frame sm/open_frame.json "" "5\\n11\\n100\\n42\\n")
+add_interpreter_test(sm_frame_calls sm/frame_calls.json "" "14\\n99\\n7\\n100\\n11\\n11\\n")
+add_test(
+    NAME sm_frame_errors
+    COMMAND ${CMAKE_COMMAND}
+        -DINTERPRETER=$<TARGET_FILE:interpreter>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/frame_errors.cmake)
 add_interpreter_test(
     ast_structured_input
     structured_input.json

@@ -37,11 +37,12 @@ class Printer {
 
   void operator()(const Push& op) const { output_ << "push " << op.value; }
   void operator()(const Load& op) const {
-    output_ << (op.default_zero ? "load_or_zero " : "load ")
-            << std::quoted(op.name);
+    output_ << (op.default_zero ? "load_or_zero " : "load ");
+    Address(op);
   }
   void operator()(const Store& op) const {
-    output_ << "store " << std::quoted(op.name);
+    output_ << "store ";
+    Address(op);
   }
   void operator()(const Read& op) const {
     output_ << "read " << std::quoted(op.name);
@@ -69,6 +70,9 @@ class Printer {
   void operator()(const Scope&) const { output_ << "scope"; }
   void operator()(const Enter&) const { output_ << "enter"; }
   void operator()(const Leave&) const { output_ << "leave"; }
+  void operator()(const OpenFrame& op) const {
+    output_ << "open_frame " << op.locals << ' ' << op.parameters;
+  }
   void operator()(const Function& op) const {
     output_ << "function " << std::quoted(op.name) << ' ' << op.entry;
     for (const auto& name : op.parameters) output_ << ' ' << std::quoted(name);
@@ -89,6 +93,15 @@ class Printer {
   }
 
  private:
+  void Address(const auto& op) const {
+    if (op.location == Location::Global) {
+      output_ << std::quoted(op.name);
+    } else {
+      output_ << (op.location == Location::Local ? "local " : "parameter ")
+              << op.index;
+    }
+  }
+
   std::ostream& output_;
 };
 

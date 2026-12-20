@@ -1,0 +1,9 @@
+[
+  {"CONST": 11}, {"ST": "x"},
+  {"CONST": 100}, {"CONST": 7}, {"CONST": 2},
+  {"OPEN_FRAME": {"locals": 1, "parameters": 2}},
+  {"LD": {"parameter": 0}}, {"LD": {"parameter": 1}}, {"BINOP": "-"},
+  {"ST": {"local": 0}}, {"CONST": 42}, {"ST": {"parameter": 0}},
+  {"LD": {"local": 0}}, "WRITE", {"LD": "x"}, "WRITE", "WRITE",
+  {"LD": {"parameter": 0}}, "WRITE"
+]

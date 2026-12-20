@@ -27,6 +27,12 @@ std::string RequireString(const json& value, const char* field) {
   return value.get<std::string>();
 }
 
+std::string RequireName(const json& value, const char* field) {
+  auto name = RequireString(value, field);
+  if (name.empty()) throw std::runtime_error(std::string("empty ") + field);
+  return name;
+}
+
 ExprPtr LoadExpression(const json& expression);
 PatternPtr LoadPattern(const json& pattern);
 StmtPtr LoadStatement(const json& statement);
@@ -45,7 +51,7 @@ std::vector<std::string> LoadParameters(const json& parameters) {
   if (!parameters.is_array()) throw std::runtime_error("expected parameters");
   std::vector<std::string> result;
   for (const auto& parameter : parameters) {
-    result.push_back(RequireString(parameter, "parameter"));
+    result.push_back(RequireName(parameter, "parameter"));
   }
   return result;
 }
@@ -65,14 +71,14 @@ ExprPtr LoadExpression(const json& expression) {
   if (expression.contains("var")) {
     RequireFields(expression, 1, "variable");
     return std::make_unique<IdentifierExpr>(
-        RequireString(expression.at("var"), "var"));
+        RequireName(expression.at("var"), "var"));
   }
   if (expression.contains("call")) {
     RequireFields(expression, 1, "call expression");
     const auto& call = expression.at("call");
     RequireFields(call, 2, "call");
     return std::make_unique<CallExpr>(
-        std::make_unique<IdentifierExpr>(RequireString(call.at("fun"), "fun")),
+        std::make_unique<IdentifierExpr>(RequireName(call.at("fun"), "fun")),
         LoadArguments(call.at("args")));
   }
   if (expression.contains("array")) {
@@ -203,7 +209,7 @@ std::unique_ptr<ScopeStmt> LoadScopeBody(const json& scope) {
   auto result = std::make_unique<ScopeStmt>();
   for (const auto& decl : decls) {
     RequireFields(decl, 2, "declaration");
-    const auto name = RequireString(decl.at("name"), "name");
+    const auto name = RequireName(decl.at("name"), "name");
     const auto& spec = decl.at("spec");
     if (spec.is_string() && spec == "var") {
       result->declarations.emplace_back(VarDecl(name));
@@ -216,6 +222,7 @@ std::unique_ptr<ScopeStmt> LoadScopeBody(const json& scope) {
         name, LoadParameters(function.at("args")),
         LoadFunctionBody(function.at("body"))));
   }
+  result->ValidateDeclarations();
   result->statements = LoadSequence(scope.at("body"));
   return result;
 }
@@ -236,17 +243,17 @@ StmtPtr LoadStatement(const json& statement) {
     RequireFields(statement.at("call"), 2, "call");
     const auto& call = statement.at("call");
     return std::make_unique<ExprStmt>(std::make_unique<CallExpr>(
-        std::make_unique<IdentifierExpr>(RequireString(call.at("fun"), "fun")),
+        std::make_unique<IdentifierExpr>(RequireName(call.at("fun"), "fun")),
         LoadArguments(call.at("args"))));
   }
   if (statement.contains("return")) {
     const auto& body = statement.at("return");
-    if (body.is_string() && body.empty()) return std::make_unique<ReturnStmt>();
+    if (body == "") return std::make_unique<ReturnStmt>();
     RequireFields(body, 1, "return");
     return std::make_unique<ReturnStmt>(LoadExpression(body.at("expr")));
   }
   if (statement.contains("read")) {
-    return std::make_unique<ReadStmt>(RequireString(statement.at("read"), "read"));
+    return std::make_unique<ReadStmt>(RequireName(statement.at("read"), "read"));
   }
   if (statement.contains("write")) {
     return std::make_unique<WriteStmt>(LoadExpression(statement.at("write")));
@@ -257,7 +264,7 @@ StmtPtr LoadStatement(const json& statement) {
     RequireFields(body, compound ? 3 : 2, "assn");
     const auto& dst = body.at("dst");
     if (dst.is_object()) RequireFields(dst, 1, "assignment destination");
-    const auto name = RequireString(dst.is_object() ? dst.at("var") : dst, "dst");
+    const auto name = RequireName(dst.is_object() ? dst.at("var") : dst, "dst");
     return std::make_unique<AssignStmt>(
         std::make_unique<IdentifierExpr>(name),
         compound ? RequireString(body.at("op"), "op") : "=",

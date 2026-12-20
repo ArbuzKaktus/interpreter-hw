@@ -1,0 +1,4 @@
+{"scope": {"decls": [
+  {"name": "x", "spec": "var"},
+  {"name": "x", "spec": {"fun": {"args": [], "body": "skip"}}}
+], "body": "skip"}}

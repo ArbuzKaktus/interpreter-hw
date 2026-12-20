@@ -116,6 +116,7 @@ private:
             OptionalSemicolon();
         }
 
+        scope->ValidateDeclarations();
         while (!Is(TokenType::kRightBrace) && !Is(TokenType::kEof))
             scope->statements.push_back(ParseStatement());
 

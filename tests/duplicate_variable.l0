@@ -1,0 +1,1 @@
+{ write(1); if (0) { var x, x; } }

@@ -3,7 +3,10 @@
 #include "Visitor.h"
 
 #include <memory>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <vector>
 #include <utility>
 #include <variant>
@@ -372,6 +375,24 @@ struct FunctionDecl {
 struct ScopeStmt final : Statement {
     std::vector<std::variant<VarDecl, FunctionDecl>> declarations;
     std::vector<StmtPtr> statements;
+
+    void ValidateDeclarations() const {
+        std::unordered_set<std::string_view> names;
+        for (const auto& declaration : declarations) {
+            const auto* function = std::get_if<FunctionDecl>(&declaration);
+            const auto& name = function ? function->name
+                                        : std::get<VarDecl>(declaration).name;
+            if (!names.insert(name).second)
+                throw std::runtime_error("duplicate declaration: " + name);
+
+            if (!function) continue;
+            std::unordered_set<std::string_view> parameters;
+            for (const auto& parameter : function->parameters) {
+                if (!parameters.insert(parameter).second)
+                    throw std::runtime_error("duplicate parameter: " + parameter);
+            }
+        }
+    }
 
     void accept(NodeVisitor& v) override {
         v.Visit(*this);

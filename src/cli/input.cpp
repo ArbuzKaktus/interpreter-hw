@@ -2,8 +2,8 @@
 
 #include <cctype>
 #include <cstdint>
-#include <limits>
 #include <nlohmann/json.hpp>
+#include <ranges>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -54,8 +54,8 @@ class InputParser {
     if (Take('{')) {
       const auto items = Values('}', depth + 1);
       auto tail = heap_.Allocate(runtime::Sexp{"nil", {}});
-      for (auto it = items.rbegin(); it != items.rend(); ++it) {
-        tail = heap_.Allocate(runtime::Sexp{"cons", {*it, tail}});
+      for (const auto& item : std::views::reverse(items)) {
+        tail = heap_.Allocate(runtime::Sexp{"cons", {item, tail}});
       }
       return tail;
     }
@@ -64,8 +64,7 @@ class InputParser {
     std::int64_t number;
     if ((sm_ && c == '+') || !(stream_ >> number))
       throw std::runtime_error("invalid number in --input");
-    if (sm_ && (number < std::numeric_limits<std::int32_t>::min() ||
-                number > std::numeric_limits<std::int32_t>::max())) {
+    if (sm_ && !std::in_range<std::int32_t>(number)) {
       throw std::runtime_error(
           "input value is outside the signed 32-bit range");
     }

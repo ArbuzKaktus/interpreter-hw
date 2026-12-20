@@ -4,9 +4,11 @@
 #include <map>
 #include <optional>
 #include <ostream>
+#include <ranges>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "vm/value.h"
@@ -14,9 +16,7 @@
 namespace {
 
 std::int64_t Wrap32(std::int64_t value) {
-  constexpr std::int64_t kModulus = std::int64_t{1} << 32;
-  const std::int64_t low = static_cast<std::uint32_t>(value);
-  return low > std::numeric_limits<std::int32_t>::max() ? low - kModulus : low;
+  return static_cast<std::int32_t>(value);
 }
 
 std::int64_t Apply(ir::BinaryOp op, std::int64_t left, std::int64_t right,
@@ -111,9 +111,9 @@ class Machine {
   }
 
   runtime::Value* Lookup(const std::string& name) {
-    for (auto scope = scopes_.rbegin(); scope != scopes_.rend(); ++scope) {
-      const auto found = scope->find(name);
-      if (found != scope->end()) return &found->second;
+    for (auto& scope : std::views::reverse(scopes_)) {
+      const auto found = scope.find(name);
+      if (found != scope.end()) return &found->second;
     }
     const auto found = variables_.find(name);
     return found == variables_.end() ? nullptr : &found->second;

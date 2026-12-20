@@ -2,8 +2,10 @@
 #pragma once
 
 #include <memory>
+#include <stddef.h>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <utility>
 
@@ -40,11 +42,11 @@ private:
         return Current().type == type;
     }
 
-    bool IsKeyword(const std::string& keyword) const {
+    bool IsKeyword(std::string_view keyword) const {
         return Is(TokenType::kKeyword) && Current().lexeme == keyword;
     }
 
-    bool IsOperator(const std::string& op) const {
+    bool IsOperator(std::string_view op) const {
         return Is(TokenType::kOperator) && Current().lexeme == op;
     }
 
@@ -55,14 +57,14 @@ private:
         return true;
     }
 
-    bool MatchKeyword(const std::string& keyword) {
+    bool MatchKeyword(std::string_view keyword) {
         if (!IsKeyword(keyword))
             return false;
         ++pos_;
         return true;
     }
 
-    bool MatchOperator(const std::string& op) {
+    bool MatchOperator(std::string_view op) {
         if (!IsOperator(op))
             return false;
         ++pos_;
@@ -75,15 +77,15 @@ private:
         return tokens_[pos_++];
     }
 
-    Token ExpectKeyword(const std::string& keyword) {
+    Token ExpectKeyword(std::string_view keyword) {
         if (!IsKeyword(keyword))
-            Error("Expected keyword: " + keyword);
+            Error("Expected keyword: " + std::string(keyword));
         return tokens_[pos_++];
     }
 
-    Token ExpectOperator(const std::string& op) {
+    Token ExpectOperator(std::string_view op) {
         if (!IsOperator(op))
-            Error("Expected operator: " + op);
+            Error("Expected operator: " + std::string(op));
         return tokens_[pos_++];
     }
 
@@ -401,7 +403,7 @@ private:
                op == "/=" || op == "%=";
     }
 
-    int Precedence(const std::string& op) const {
+    int Precedence(std::string_view op) const {
         if (op == "!!") return 1;
         if (op == "&&") return 2;
         if (op == "==" || op == "!=") return 3;
@@ -442,7 +444,7 @@ private:
             if (!Is(TokenType::kOperator))
                 break;
 
-            std::string op = Current().lexeme;
+            const auto& op = Current().lexeme;
             int precedence = Precedence(op);
 
             if (precedence < minPrecedence)

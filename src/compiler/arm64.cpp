@@ -57,7 +57,7 @@ class Emitter {
            "  stp x29, x30, [sp, #-16]!\n"
            "  mov x29, sp\n";
     if (frame) out << "  sub sp, sp, #" << frame << '\n';
-    out << body_.str();
+    out << body_.view();
     // ST leaves its value in w0. Programs with output return success.
     if (writes_ || variables_.empty()) out << "  mov w0, #0\n";
     out << "  mov sp, x29\n"

@@ -1,6 +1,8 @@
 
 #pragma once
 
+#include <iterator>
+#include <stddef.h>
 #include <string_view>
 #include <vector>
 #include <algorithm>
@@ -24,11 +26,7 @@ public:
         if (offset > source_.size())
             return {};
 
-        auto it = std::upper_bound(
-            line_starts_.begin(),
-            line_starts_.end(),
-            offset
-        );
+        const auto it = std::ranges::upper_bound(line_starts_, offset);
 
         size_t start = *std::prev(it);
 
@@ -44,24 +42,14 @@ public:
 
     [[nodiscard]]
     size_t GetLineNumber(size_t offset) const {
-        auto it = std::upper_bound(
-            line_starts_.begin(),
-            line_starts_.end(),
-            offset
-        );
+        const auto it = std::ranges::upper_bound(line_starts_, offset);
 
-        return static_cast<size_t>(
-            std::distance(line_starts_.begin(), std::prev(it))
-        ) + 1;
+        return static_cast<size_t>(it - line_starts_.begin());
     }
 
     [[nodiscard]]
     size_t GetColumnNumber(size_t offset) const {
-        auto it = std::upper_bound(
-            line_starts_.begin(),
-            line_starts_.end(),
-            offset
-        );
+        const auto it = std::ranges::upper_bound(line_starts_, offset);
 
         return offset - *std::prev(it) + 1;
     }

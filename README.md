@@ -3,6 +3,36 @@
 Реализация на **C++23**. Программа получает уже построенное AST в JSON,
 исполняет его и печатает значения инструкций `write` — по одному на строку.
 
+## Статический бинарник для Linux через Docker
+
+Запустите команду из корня проекта. В Windows переключите Docker Desktop
+в режим Linux-контейнеров и откройте PowerShell.
+
+```sh
+docker buildx build --platform linux/arm64 --build-arg BUILD_TYPE=Release --build-arg CXXFLAGS='-pipe -fno-omit-frame-pointer' --build-arg CXX=g++ --build-arg JOBS=3 --build-arg RUN_TESTS=ON --output type=local,dest=./out/arm64 .
+```
+
+В пустой каталог `out/arm64` попадёт только `interpreter` — статический ELF
+без зависимости от системных библиотек. Для x86-64 замените `linux/arm64`
+на `linux/amd64` и `out/arm64` на `out/amd64` в обеих командах.
+Для другой архитектуры сборщику нужна поддержка эмуляции или узел этой архитектуры.
+
+По умолчанию используются `BUILD_TYPE=Release`, `CXX=g++` (можно выбрать
+`clang++`), `JOBS=3` и `RUN_TESTS=ON` (для пропуска CTest задайте `OFF`).
+`CXXFLAGS` по умолчанию пуст. CMake добавляет флаги выбранной конфигурации
+после `CXXFLAGS`. Стандарт C++23 задан в проекте.
+
+Проверьте результат из того же каталога. Команда должна вывести `15`.
+
+```sh
+docker run --rm --platform linux/arm64 --mount "type=bind,source=$PWD,target=/work,readonly" -w /work debian:trixie-slim ./out/arm64/interpreter tests/sample.json --input 5
+```
+
+CMake и Make работают внутри Linux. На Windows локальный Ninja не нужен.
+Сборка не создаёт Windows `.exe`. Запускайте `interpreter` в Linux, WSL
+или контейнере нужной архитектуры. Если при переносе потерялись права
+на запуск, выполните `chmod +x interpreter` в Linux.
+
 ## Сборка и запуск
 
 Для сборки нужны CMake 3.20+, компилятор и стандартная библиотека с поддержкой

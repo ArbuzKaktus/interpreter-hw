@@ -15,9 +15,16 @@ file(WRITE slots.l0 [=[
       p += t;
       { var n = p; n += 1; write(n) }
       switch (p) { case n -> n += 2; write(n) }
+      {
+        fun n() { return 1 }
+        fun x() { return 2 }
+        write(n); write(n());
+        write(x); write(x())
+      }
       result = sum(n) + x + p;
       return result
     }
+    fun bar(foo) { fun foo() { return 4 } return foo }
     fun stop() { return; x = 99 }
     fun early() { while (1) { var x = 8; return x } }
     stop();
@@ -25,6 +32,7 @@ file(WRITE slots.l0 [=[
     write(run(3, 0));
     write(result);
     write(early());
+    write(bar(9));
     write(x)
   }
 }
@@ -64,6 +72,16 @@ file(WRITE slots.json "${sm}")
 execute_process(
   COMMAND "${INTERPRETER}" --sm slots.json --input 4,5
   TIMEOUT 5 RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE error)
-if(NOT status STREQUAL "0" OR NOT output STREQUAL "3\n10\n11\n48\n48\n8\n3\n")
+if(NOT status STREQUAL "0" OR
+   NOT output STREQUAL "3\n10\n11\nfun ()\n1\nfun ()\n2\n48\n48\n8\nfun ()\n3\n")
   message(FATAL_ERROR "Unexpected SM result (${status}) [${output}]: ${error}")
 endif()
+
+set(AST "${CMAKE_CURRENT_BINARY_DIR}/shadow.l0")
+set(EXPECTED_ERROR "not a function: foo")
+set(MODE --emit-sm)
+foreach(bar IN ITEMS "fun bar(foo) { return foo() }"
+                     "fun bar(n) { var foo = n; return foo() }")
+  file(WRITE "${AST}" "{ fun foo() { return 1 } ${bar} write(bar(9)) }")
+  include("${CMAKE_CURRENT_LIST_DIR}/../failure_case.cmake")
+endforeach()

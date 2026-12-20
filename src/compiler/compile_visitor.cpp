@@ -300,15 +300,15 @@ void CompileVisitor::Visit(ReturnStmt& node) {
 void CompileVisitor::CompileFunction(FunctionDecl& function) {
   const auto skip = Emit(ir::Jump{0});
   const auto entry = Emit(ir::OpenFrame{0, function.parameters.size()});
-  auto outer = std::move(frame_);
-  frame_.emplace();
+  Frame current{};
   for (std::size_t i = 0; i < function.parameters.size(); ++i) {
-    frame_->variables.push_back(
+    current.variables.push_back(
         {function.parameters[i], ir::Location::Parameter, i});
   }
+  auto* outer = std::exchange(frame_, &current);
   function.body->accept(*this);
-  std::get<ir::OpenFrame>(program_[entry]).locals = frame_->locals;
-  frame_ = std::move(outer);
+  frame_ = outer;
+  std::get<ir::OpenFrame>(program_[entry]).locals = current.locals;
   Emit(ir::Return{});
   Patch<ir::Jump>(skip);
   Emit(ir::Function{function.name, function.parameters, entry});

@@ -98,6 +98,23 @@ TEST(CompileVisitorTest, RejectsCallThroughShadowingParameter) {
   EXPECT_THROW(CompileAst(ast, AstTarget::kStackMachine), std::runtime_error);
 }
 
+TEST(CompileVisitorTest, RejectsReturnOutsideFunctionBeforeCompilingValue) {
+  // Lexer, Parser и CompileVisitor. В обоих режимах return вне функции
+  // отклоняется даже в недостижимой ветке и до проверки числа на int32.
+  for (const auto* source : {"{ return }", "{ return 1 }",
+                             "{ fun f() {} if (0) return 2147483648 }"}) {
+    const auto ast = Parse(source);
+    for (const auto target : {AstTarget::kInterpreter, AstTarget::kStackMachine}) {
+      try {
+        CompileAst(ast, target, true);
+        FAIL() << source;
+      } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "return outside function");
+      }
+    }
+  }
+}
+
 TEST(CompileVisitorTest, ChecksConstantsOnlyWhenRequested) {
   // Lexer, Parser и CompileVisitor → IR. Число 2^31 помещается в int64,
   // но проверка знакового int32 должна отклонить его при компиляции.
@@ -352,6 +369,42 @@ TEST(VmTest, ChecksTagAndArityBeforeExtractingFields) {
                    ir::PatternTest{PatternKind::kTag, "Node", 1},
                    ir::Write{}, ir::Push{0}, ir::Elem{}, ir::Write{}}),
             "0\n0\n1\n7\n");
+}
+
+void ExpectCompiledOutput(std::string_view source, std::string_view expected) {
+  const auto ast = Parse(source);
+  EXPECT_EQ(RunVm(CompileAst(ast), {}, IntegerMode::kChecked64), expected);
+  EXPECT_EQ(RunVm(CompileAst(ast, AstTarget::kStackMachine)), expected);
+}
+
+TEST(CompilerEndToEndTest, ReturnsFromInnermostFunctionOnly) {
+  // Lexer, Parser, CompileVisitor и VM. В обоих режимах inner возвращает 7,
+  // outer прибавляет 1. Пустой return и общий эпилог дают 0 без вывода 99.
+  ExpectCompiledOutput(R"({
+    fun outer() {
+      fun inner() { return 7; return 99 }
+      return inner() + 1; write(99)
+    }
+    fun stop() { return; write(99) }
+    fun empty() {}
+    write(outer()); write(stop()); write(empty())
+  })", "8\n0\n0\n");
+}
+
+TEST(CompilerEndToEndTest, ReturnsThroughSwitchAndNestedLoops) {
+  // Lexer, Parser, CompileVisitor и VM. В обоих режимах return из case
+  // возвращает 7 до шага for и проверки do while, поэтому i остаётся 0.
+  ExpectCompiledOutput(R"({
+    fun find() {
+      do {
+        for (i = 0; i < 1; i += 1) {
+          switch (7) { case v -> if (v) return v }
+        }
+      } while (missing)
+      return 99
+    }
+    write(find()); write(i)
+  })", "7\n0\n");
 }
 
 void ExpectBoth(std::string_view source, std::string_view expected,

@@ -280,11 +280,12 @@ void CompileVisitor::Visit(IfStmt& node) {
 void CompileVisitor::Visit(SkipStmt&) {}
 
 void CompileVisitor::Visit(ReturnStmt& node) {
+  if (!frame_) throw std::runtime_error("return outside function");
   if (node.value) {
     node.value->accept(*this);
     Emit(ir::SetResult{});
   }
-  if (target_ == AstTarget::kStackMachine) Emit(ir::Return{});
+  Emit(ir::Return{});
 }
 
 void CompileVisitor::CompileFunction(FunctionDecl& function) {

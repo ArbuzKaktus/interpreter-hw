@@ -27,6 +27,9 @@ class Machine {
       try {
         std::visit([this](const auto& instruction) { Step(instruction); },
                    program_[address]);
+        if (pc_ == program_.size() && frames_.size() > 1) {
+          throw std::runtime_error("end of program without RETURN");
+        }
       } catch (const std::runtime_error& error) {
         throw ExecutionError(address, error.what());
       }

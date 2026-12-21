@@ -26,3 +26,18 @@ check_failure("stack underflow" ${start} ${frame} [["DROP","RETURN"]]
 check_failure("uninitialized variable: secret" ${start} ${frame}
     [[{"LD":"secret"},"RETURN"]] ${definition}
     [["SCOPE",{"CONST":1},{"ST":"secret"},"ENTER"]] ${call})
+
+# SM и VM: тело функции заканчивается после OPEN_FRAME, ожидается ошибка об отсутствии RETURN.
+check_failure("SM instruction 4: end of program without RETURN"
+    ${definition} ${call} [[{"LABEL":"body"}]] ${frame})
+
+# SM и VM: JMP обходит RETURN и ведёт в конец программы, ожидается ошибка на JMP.
+check_failure("SM instruction 3: end of program without RETURN"
+    ${start} ${frame} [[{"JMP":"end"},"RETURN"]]
+    ${definition} ${call} [[{"LABEL":"end"}]])
+
+# SM и VM: RETURN после ручного OPEN_FRAME без CALL должен вызвать ошибку вне функции.
+check_failure("return outside function" ${frame} [["RETURN"]])
+
+# SM и VM: SET_RESULT со значением на стеке вне функции должен вызвать ошибку.
+check_failure("return outside function" [[{"CONST":1},"SET_RESULT"]])

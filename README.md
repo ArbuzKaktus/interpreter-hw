@@ -97,7 +97,7 @@ clang -arch arm64 program.s -o program
 к локальным переменным и параметрам по индексу.
 Массивы, строки, `READ`, S-выражения, паттерны и вызовы функций
 остаются за пределами ассемблерного бэкенда. Переменные и стек операндов
-вместе занимают до 4080 байт. Имена переменных видны в комментариях.
+вместе занимают до 4080 байт.
 Без `WRITE` функция возвращает в `w0` результат последнего присваивания
 (если его нет, то 0). С `WRITE` успешное выполнение возвращает 0.
 Деление и остаток от деления на ноль завершают программу с кодом 1.
@@ -193,7 +193,7 @@ AST поддерживает `switch` с ветками в порядке объ
 ./build/interpreter tests/source.l0 --input 5
 ./build/interpreter tests/source.l0 --emit-sm > compiled.json
 ./build/interpreter tests/source.l0 --emit-json > ast.json
-./build/interpreter ast.json --input 5   # то же самое
+./build/interpreter ast.json --input 5
 ```
 
 Идентификаторы соответствуют грамматике: строчная буква, затем буквы,
@@ -271,9 +271,11 @@ seq(body, step)))`; поэтому отдельного узла `for` в кон
 от −2147483648 до 2147483647.
 
 ```sh
-./build/interpreter tests/ast_integer_range.json          # 2147483648
-./build/interpreter --int32 tests/ast_integer_range.json  # -2147483648
+./build/interpreter tests/ast_integer_range.json
+./build/interpreter --int32 tests/ast_integer_range.json
 ```
+
+Первая команда печатает `2147483648`, вторая — `-2147483648`.
 
 В обоих режимах AST ноль является ложью, любое ненулевое значение — истиной.
 Сравнения и логические операции возвращают строго `0` либо `1`.

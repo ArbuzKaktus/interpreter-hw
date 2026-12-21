@@ -28,7 +28,7 @@ endfunction()
 check_program([=[
   [{"CONST":9},{"ST":"n"},{"LD":"n"},{"CONST":2},{"BINOP":"-"},
    {"CONST":6},{"BINOP":"*"},{"ST":"z"}]
-]=] [=[ST "z"]=] 42 "")
+]=] [=[str w0, \[sp, #12\]]=] 42 "")
 
 check_program([=[
   {"write":{"binop":"%","left":{"const":-17},"right":{"const":5}}}
@@ -45,13 +45,13 @@ check_program([=[
 ]=] "cset w8, lt" 0 "1\n")
 
 file(READ "${CMAKE_CURRENT_LIST_DIR}/open_frame.json" frame)
-check_program("${frame}" [=[LD .*"parameter"]=] 0 "5\n11\n100\n42\n")
+check_program("${frame}" [=[ldr w8, \[sp, #12\]]=] 0 "5\n11\n100\n42\n")
 
 check_program([=[
   [{"OPEN_FRAME":{"locals":2,"parameters":0}},{"CONST":40},{"ST":{"local":1}},
    {"LD":{"local":1}},{"OPEN_FRAME":{"locals":0,"parameters":1}},
    {"LD":{"parameter":0}},{"CONST":2},{"BINOP":"+"},{"ST":{"parameter":0}}]
-]=] [=[ST .*"local"]=] 42 "")
+]=] [=[str w0, \[sp, #4\]]=] 42 "")
 
 function(check_error json pattern)
   file(WRITE arm64.json "${json}")

@@ -1,7 +1,6 @@
 {
   var expr;
 
-  -- Лист хранит число, а для операции рекурсивно вычисляем оба поддерева.
   fun eval(e) {
     switch (e) {
       case Num(n) -> return n
@@ -11,7 +10,6 @@
   }
 
   expr = Add(Num(2), Mul(Num(3), Num(8)));
-  -- При неверном результате 2 + 3 * 8 сопоставление завершится ошибкой.
   switch (eval(expr)) {
     case answer@26 -> write(answer)
   }

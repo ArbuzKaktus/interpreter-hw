@@ -8,26 +8,26 @@ _main:
   movz w8, #0
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #4] // ST "x"
+  str w0, [sp, #4]
   movz w8, #0
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #8] // ST "y"
+  str w0, [sp, #8]
   movz w8, #0
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #12] // ST "z"
+  str w0, [sp, #12]
   movz w8, #3
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #4] // ST "x"
+  str w0, [sp, #4]
   movz w8, #4
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #8] // ST "y"
-  ldr w8, [sp, #4] // LD "x"
+  str w0, [sp, #8]
+  ldr w8, [sp, #4]
   str w8, [sp, #0]
-  ldr w8, [sp, #8] // LD "y"
+  ldr w8, [sp, #8]
   str w8, [sp, #16]
   ldr w9, [sp, #16]
   ldr w8, [sp, #0]
@@ -40,7 +40,7 @@ _main:
   mul w8, w8, w9
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #12] // ST "z"
+  str w0, [sp, #12]
   mov sp, x29
   ldp x29, x30, [sp], #16
   ret

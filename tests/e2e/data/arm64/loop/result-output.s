@@ -8,10 +8,10 @@ _main:
   movz w8, #0
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #4] // ST "x"
-  b L9 // JMP
+  str w0, [sp, #4]
+  b L9
 L3:
-  ldr w8, [sp, #4] // LD "x"
+  ldr w8, [sp, #4]
   str w8, [sp, #0]
   ldr w8, [sp, #0]
   str w8, [sp, #-16]!
@@ -19,7 +19,7 @@ L3:
   add x0, x0, Lformat@PAGEOFF
   bl _printf
   add sp, sp, #16
-  ldr w8, [sp, #4] // LD "x"
+  ldr w8, [sp, #4]
   str w8, [sp, #0]
   movz w8, #1
   str w8, [sp, #8]
@@ -28,9 +28,9 @@ L3:
   add w8, w8, w9
   str w8, [sp, #0]
   ldr w0, [sp, #0]
-  str w0, [sp, #4] // ST "x"
+  str w0, [sp, #4]
 L9:
-  ldr w8, [sp, #4] // LD "x"
+  ldr w8, [sp, #4]
   str w8, [sp, #0]
   movz w8, #10
   str w8, [sp, #8]

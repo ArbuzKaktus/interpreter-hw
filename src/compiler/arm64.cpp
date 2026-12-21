@@ -28,18 +28,16 @@ class Emitter {
     } else if (const auto* op = std::get_if<ir::OpenFrame>(&instruction)) {
       OpenFrame(*op);
     } else if (const auto* op = std::get_if<ir::Load>(&instruction)) {
-      body_ << "  ldr w8, [sp, #" << Offset(*op) << "] // LD "
-            << source.at("LD").dump() << '\n';
+      body_ << "  ldr w8, [sp, #" << Offset(*op) << "]\n";
       Push();
     } else if (const auto* op = std::get_if<ir::Store>(&instruction)) {
       Pop("w0");
-      body_ << "  str w0, [sp, #" << Offset(*op) << "] // ST "
-            << source.at("ST").dump() << '\n';
+      body_ << "  str w0, [sp, #" << Offset(*op) << "]\n";
       stored_ = true;
     } else if (const auto* op = std::get_if<ir::Binary>(&instruction)) {
       Binary(op->op);
     } else if (const auto* op = std::get_if<ir::Jump>(&instruction)) {
-      body_ << "  b L" << op->target << " // JMP\n";
+      body_ << "  b L" << op->target << '\n';
     } else if (const auto* op = std::get_if<ir::Branch>(&instruction)) {
       Pop("w8");
       body_ << "  cmp w8, #0\n  b." << (op->when_true ? "ne" : "eq") << " L"

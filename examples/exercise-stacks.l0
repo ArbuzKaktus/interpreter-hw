@@ -1,7 +1,6 @@
 {
   var todo, values;
 
-  -- Вершина каждого стека находится в голове списка.
   todo = {Add(Num(2), Mul(Num(3), Num(8)))};
   values = {};
 
@@ -10,7 +9,6 @@
       case Num(n):rest ->
         values = n:values;
         todo = rest
-      -- Сначала вычисляем оба поддерева, затем применяем операцию.
     | case Add(a, b):rest -> todo = a:(b:(Sum:rest))
     | case Mul(a, b):rest -> todo = a:(b:(Product:rest))
     | case Sum:rest ->
@@ -26,7 +24,6 @@
     }
   }
 
-  -- Проверяем, что в стеке остался только результат 2 + 3 * 8.
   switch (values) {
     case {answer@26} -> write(answer)
   }

@@ -316,9 +316,10 @@ private:
         ExprPtr value = nullptr;
 
         if (!Is(TokenType::kSemicolon) &&
+            !Is(TokenType::kRightParen) &&
             !Is(TokenType::kRightBrace) &&
             !Is(TokenType::kPipe) &&
-            !IsKeyword("else") && !IsKeyword("elif") &&
+            !Is(TokenType::kKeyword) &&
             !Is(TokenType::kEof)) {
             value = ParseExpression();
         }

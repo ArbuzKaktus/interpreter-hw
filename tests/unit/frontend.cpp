@@ -117,6 +117,39 @@ TEST(Parser, FunctionAndNestedScope) {
   EXPECT_TRUE(dynamic_cast<const ReturnStmt&>(*next.else_branch).value);
 }
 
+TEST(Parser, EmptyReturnInLoops) {
+  // Lexer и Parser разбирают return без точки с запятой перед while и закрывающей
+  // скобкой. В AST тело do и шаг for должны быть пустыми return.
+  const auto scope = Parse("{ do return while (x) for (skip; x; return) skip }");
+  ASSERT_EQ(scope->statements.size(), 2u);
+  const auto& doLoop = dynamic_cast<const DoWhileStmt&>(*scope->statements[0]);
+  const auto& forLoop = dynamic_cast<const ForStmt&>(*scope->statements[1]);
+  EXPECT_FALSE(dynamic_cast<const ReturnStmt&>(*doLoop.body).value);
+  EXPECT_FALSE(dynamic_cast<const ReturnStmt&>(*forLoop.increment).value);
+}
+
+TEST(Parser, EmptyReturnBeforeReadAndWrite) {
+  // Lexer и Parser отделяют write и read от пустых return без точки с запятой.
+  // В AST должны остаться четыре инструкции в исходном порядке.
+  const auto scope = Parse("{ return write(1) return read(x) }");
+  ASSERT_EQ(scope->statements.size(), 4u);
+  EXPECT_FALSE(dynamic_cast<const ReturnStmt&>(*scope->statements[0]).value);
+  EXPECT_NE(dynamic_cast<const WriteStmt*>(scope->statements[1].get()), nullptr);
+  EXPECT_FALSE(dynamic_cast<const ReturnStmt&>(*scope->statements[2]).value);
+  EXPECT_EQ(dynamic_cast<const ReadStmt&>(*scope->statements[3]).identifier, "x");
+}
+
+TEST(Parser, ReturnKeepsCallAndListExpressions) {
+  // Lexer и Parser разбирают вызов и пустой список после return как значения.
+  // В AST ни вызов, ни фигурные скобки не образуют отдельную инструкцию.
+  const auto scope = Parse("{ return f(); return {} }");
+  ASSERT_EQ(scope->statements.size(), 2u);
+  const auto& first = dynamic_cast<const ReturnStmt&>(*scope->statements[0]);
+  const auto& second = dynamic_cast<const ReturnStmt&>(*scope->statements[1]);
+  EXPECT_NE(dynamic_cast<const CallExpr*>(first.value.get()), nullptr);
+  EXPECT_NE(dynamic_cast<const MapExpr*>(second.value.get()), nullptr);
+}
+
 TEST(Parser, RejectsMalformedSyntax) {
   // Lexer распознаёт токены, но Parser требует один полный блок, имя для read,
   // операнд после плюса, элемент после запятой и стрелку после образца.

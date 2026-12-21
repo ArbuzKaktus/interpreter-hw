@@ -101,7 +101,7 @@ foreach(program IN ITEMS expressions short_circuit)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/sm/expression_roundtrip.cmake)
 endforeach()
 add_interpreter_test(control_flow control_flow.json 3 "111\\n3\\n2\\n1\\n6\\n")
-add_interpreter_test(ast_functions functions.json "" "13\\n0\\n" --dynamic-scope)
+add_interpreter_test(ast_functions functions.json "" "0\\n" --dynamic-scope)
 add_interpreter_test(ast_functions_strict functions.json "" "0\\n")
 add_interpreter_test(
     ast_function_scope function_scope.l0 9 "25\\n[10, 20, 30]\\n[5, 8, 9]\\n"

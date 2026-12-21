@@ -434,7 +434,7 @@ TEST(InterpreterVisitor, LocalInitializationAndArgumentOrder) {
 TEST(InterpreterVisitor, ReturnUnwindsLoopsAndSwitch) {
   // Лексер, парсер, AST, InterpreterVisitor, IR и Heap возвращают 7 из case
   // до шага for и проверки do. Пустой return и конец функции дают ноль.
-  EXPECT_EQ(Interpret(R"({
+  constexpr auto code = R"({
     fun find() {
       do {
         for (i = 0; i < 1; i += 1) {
@@ -445,7 +445,9 @@ TEST(InterpreterVisitor, ReturnUnwindsLoopsAndSwitch) {
     fun stop() { return; write(99) }
     fun empty() { skip }
     write(find()); write(i); write(stop()); write(empty())
-  })"), "7\n0\n0\n0\n");
+  })";
+  EXPECT_EQ(Interpret(code), "7\n0\n0\n0\n");
+  EXPECT_EQ(Interpret(code, {}, IntegerMode::kChecked64, true), "7\n0\n0\n0\n");
 }
 
 TEST(InterpreterVisitor, CallerBindingsArePrivate) {
@@ -465,8 +467,8 @@ TEST(InterpreterVisitor, CallerBindingsArePrivate) {
 
 TEST(InterpreterVisitor, DynamicScopeAndReturn) {
   // Лексер, парсер, AST, InterpreterVisitor и Heap в обычном режиме читают
-  // глобальную 1 и сразу выходят. В динамическом режиме виден параметр 7,
-  // выполнение продолжается, а пустой return сохраняет результат.
+  // глобальную x = 1, в динамическом — параметр x = 7. В обоих режимах
+  // первый return завершает probe до вызова write.
   constexpr auto code = R"({
     var x = 1;
     fun probe() { return x; write(x); return }
@@ -474,7 +476,23 @@ TEST(InterpreterVisitor, DynamicScopeAndReturn) {
     write(outer(7))
   })";
   EXPECT_EQ(Interpret(code), "1\n");
-  EXPECT_EQ(Interpret(code, {}, IntegerMode::kChecked64, true), "7\n7\n");
+  EXPECT_EQ(Interpret(code, {}, IntegerMode::kChecked64, true), "7\n");
+}
+
+TEST(InterpreterVisitor, EmptyReturnOnlyExitsCurrentCall) {
+  // Лексер, парсер, AST, InterpreterVisitor и Heap исполняют вложенный вызов.
+  // Пустой return внутри while сразу завершает stop с нулём, а outer
+  // продолжает работу и возвращает 1 в обоих режимах видимости.
+  constexpr auto code = R"({
+    fun stop(n) {
+      while (n) { n -= 1; return; write(99) }
+      return 9
+    }
+    fun outer() { var x = stop(1); return x + 1 }
+    write(outer())
+  })";
+  EXPECT_EQ(Interpret(code), "1\n");
+  EXPECT_EQ(Interpret(code, {}, IntegerMode::kChecked64, true), "1\n");
 }
 
 TEST(InterpreterVisitor, InvalidCallsSkipArguments) {

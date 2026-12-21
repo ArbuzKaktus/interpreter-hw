@@ -192,7 +192,7 @@ class InterpreterVisitor final : public NodeVisitor {
   void Visit(ReturnStmt& node) override {
     if (frames_.empty()) throw std::runtime_error("return outside function");
     if (node.value) frames_.back().result = Eval(*node.value);
-    frames_.back().returned = !dynamic_scope_;
+    frames_.back().returned = true;
   }
 
   void Visit(ScopeStmt& node) override {

@@ -79,9 +79,7 @@ int main(int argc, char* argv[]) {
                      "[--int32] [--input 1,2,3]\n"
                      "       [--dynamic-scope | --dump-ir | --emit-sm | "
                      "--emit-json | --emit-asm]\n"
-                     "  --dynamic-scope  Legacy AST execution only. Expose caller "
-                     "variables\n"
-                     "                   and continue after return.\n";
+                     "  --dynamic-scope  Expose caller variables during AST execution.\n";
         return ExitCodes::SUCCESS;
       }
       if (argument == "--dump-ir") {

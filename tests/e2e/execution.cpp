@@ -77,6 +77,24 @@ TEST_P(ExecutionTest, DirectAndStackMachine) {
   check(sm, true);
 }
 
+TEST_F(ProcessTest, ReturnSurvivesJsonRoundTrip) {
+  // CLI, Lexer, Parser, JsonVisitor, загрузчик AST и InterpreterVisitor.
+  // После преобразования в JSON обе ветки switch должны выйти из first
+  // до write(99). В обоих режимах получаем голову 8 и ноль за пустой return.
+  const auto dir = data / "execution" / "early-return";
+  const auto json = temp / "input.json";
+  const auto output = temp / "output.txt";
+  ASSERT_EQ(Run(interpreter, {"--emit-json", (dir / "input.l0").string()}, json), 0)
+      << Read(temp / "stderr.txt");
+  for (bool dynamic : {false, true}) {
+    SCOPED_TRACE(dynamic);
+    std::vector<std::string> args{json.string()};
+    if (dynamic) args.push_back("--dynamic-scope");
+    ASSERT_EQ(Run(interpreter, args, output), 0) << Read(temp / "stderr.txt");
+    EXPECT_EQ(Read(output), Read(dir / "result-output.txt"));
+  }
+}
+
 const ExecutionCase cases[] = {
     {"01-sm-loop", Format::Sm},
     {"02-sm-compiler", Format::Ast},
